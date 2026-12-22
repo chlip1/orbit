@@ -21,6 +21,7 @@ export class TodoService {
 
   async patch(id: string, body: PatchTodoRequestBody): Promise<Todo> {
     if (body.done === true) return this.close(id, body);
+    if (body.done === false) return this.reopen(id, body);
 
     const spec = PatchTodoMapper.toUpdateSpec(body, { includeDone: true });
     if (PatchTodoMapper.isEmpty(spec)) return this.require(id);
@@ -42,7 +43,7 @@ export class TodoService {
 
     if (closed) {
       const followUp = FollowUpTodoMapper.toEntity(closed);
-      if (followUp) await this.repository.create(followUp);
+      if (followUp && !(await this.repository.get(followUp.id))) await this.repository.create(followUp);
       return closed;
     }
 
@@ -52,6 +53,18 @@ export class TodoService {
 
     const updated = await this.repository.update(id, remainder);
     if (!updated) throw new NotFoundError("Todo not found.");
+    return updated;
+  }
+
+  private async reopen(id: string, body: PatchTodoRequestBody): Promise<Todo> {
+    const before = await this.require(id);
+    const updated = await this.repository.update(id, PatchTodoMapper.toUpdateSpec(body, { includeDone: true }));
+    if (!updated) throw new NotFoundError("Todo not found.");
+
+    if (before.done && before.repeat) {
+      const followUp = await this.repository.get(FollowUpTodoMapper.idFor(id));
+      if (followUp && FollowUpTodoMapper.isUntouched(before, followUp)) await this.repository.remove(followUp.id);
+    }
     return updated;
   }
 
