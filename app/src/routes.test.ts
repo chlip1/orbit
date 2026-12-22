@@ -20,6 +20,14 @@ describe("routes", () => {
     expect(parseHash("#/ty/admin")).toEqual({ tab: "you", view: "admin" });
   });
 
+  it("gives every note its own address, so the back gesture closes it", () => {
+    expect(parseHash("#/dzien/notatki/0f8c-1")).toEqual({ tab: "day", view: "note", note: "0f8c-1" });
+    expect(parseHash("#/dzien/notatki/nowa")).toEqual({ tab: "day", view: "new-note", day: null });
+    expect(parseHash("#/dzien/notatki/nowa/2026-12-21")).toEqual({ tab: "day", view: "new-note", day: "2026-12-21" });
+    expect(parseHash("#/dzien/notatki/nowa/kiedys")).toEqual({ tab: "day", view: "new-note", day: null });
+    expect(parseHash("#/dzien/notatki/<x>")).toEqual({ tab: "day", view: "notes" });
+  });
+
   it("keeps the old group addresses of the expenses app", () => {
     expect(parseHash("#/g/b-narty")).toEqual({ tab: "crew", view: "board", group: "b-narty" });
     expect(parseHash("#/g/all")).toEqual({ tab: "crew", view: "board", group: "all" });
@@ -65,6 +73,9 @@ describe("routes", () => {
       { tab: "day", view: "notes" },
       { tab: "day", view: "todos" },
       { tab: "day", view: "habits" },
+      { tab: "day", view: "note", note: "0f8c-1" },
+      { tab: "day", view: "new-note", day: null },
+      { tab: "day", view: "new-note", day: "2026-12-21" },
       { tab: "crew", view: "groups" },
       { tab: "crew", view: "board", group: "b-1" },
       { tab: "crew", view: "history", group: "b-1" },

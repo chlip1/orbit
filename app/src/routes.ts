@@ -8,6 +8,8 @@ export type GroupSection = "board" | "history" | "games" | "people";
 
 export type Route =
   | { tab: "day"; view: DayView }
+  | { tab: "day"; view: "note"; note: string }
+  | { tab: "day"; view: "new-note"; day: string | null }
   | { tab: "crew"; view: "groups" }
   | { tab: "crew"; view: GroupSection | "trip"; group: string }
   | { tab: "crew"; view: "member"; group: string; member: string }
@@ -22,6 +24,8 @@ const YOU_SLUGS: Record<string, YouView> = { statystyki: "stats", treningi: "wor
 const YOU_PATHS: Record<YouView, string> = { me: "", stats: "/statystyki", workouts: "/treningi", admin: "/admin" };
 
 const SEGMENT = /^[a-z0-9-]{1,40}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const NEW_NOTE = "nowa";
 
 export const DEFAULT_ROUTE: Route = { tab: "day", view: "today" };
 
@@ -36,6 +40,8 @@ export const gamesHref = (group: string, game?: GameName | null) => `#/g/${group
 export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#?\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   const [first, second, third, fourth] = parts;
+  if (first === "dzien" && second === "notatki" && third === NEW_NOTE) return { tab: "day", view: "new-note", day: fourth && DATE.test(fourth) ? fourth : null };
+  if (first === "dzien" && second === "notatki" && third && SEGMENT.test(third)) return { tab: "day", view: "note", note: third };
   if (first === "dzien") return { tab: "day", view: (second && DAY_SLUGS[second]) || "today" };
   if (first === "ekipa") return { tab: "crew", view: "groups" };
   if (first === "gry") return { tab: "crew", view: "groups" };
@@ -62,6 +68,8 @@ export function parseHash(hash: string): Route {
 export function hrefOf(route: Route): string {
   switch (route.tab) {
     case "day":
+      if (route.view === "note") return `#/dzien${DAY_PATHS.notes}/${route.note}`;
+      if (route.view === "new-note") return `#/dzien${DAY_PATHS.notes}/${NEW_NOTE}${route.day ? `/${route.day}` : ""}`;
       return `#/dzien${DAY_PATHS[route.view]}`;
     case "you":
       return `#/ty${YOU_PATHS[route.view]}`;

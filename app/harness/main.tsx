@@ -11,6 +11,7 @@ import { App } from "@/App";
 import { STORAGE } from "@/brand";
 import { canonicalUrl } from "@/routes";
 import { fixtures as dayFixtures } from "./dayFixtures";
+import { isJournalPath, mockJournal, type MockJournal } from "./journalMock";
 import { emptyCrew, ME, seenGroups, snapshot } from "./fixtures";
 
 /**
@@ -23,6 +24,7 @@ import { emptyCrew, ME, seenGroups, snapshot } from "./fixtures";
  *   grantfail=<id>   przydział żetonów tej osobie kończy się błędem sieci (np. „daj wszystkim” w połowie)
  *   safe=1           marginesy iPhone'a z ekranu głównego (wycięcie u góry, pasek u dołu)
  *   groupname=<tekst> inna nazwa grupy b-narty (długie nazwy w nagłówku)
+ *   savefail=1       zapisy w dzienniku kończą się błędem sieci
  *   casino=busy      przy ruletce leżą już żetony innych i moje, z historią kilku zakręceń
  */
 const query = new URLSearchParams(location.search);
@@ -60,7 +62,7 @@ if (canonical) history.replaceState(null, "", canonical);
 if (query.get("still") === "1") document.documentElement.classList.add("still");
 if (query.get("safe") === "1") document.documentElement.style.cssText += "--safe-top: 47px; --safe-bottom: 34px;";
 
-const journal = structuredClone(mode === "empty" ? { ...dayFixtures, todos: [], habits: [], log: {}, notes: [], goals: [], events: [], workouts: [] } : dayFixtures);
+const journal: MockJournal = structuredClone(mode === "empty" ? { ...dayFixtures, todos: [], habits: [], log: {}, notes: [], goals: [], events: [], workouts: [] } : dayFixtures);
 const groupName = query.get("groupname");
 const crew = mode === "empty" ? emptyCrew : groupName ? { ...snapshot, baskets: snapshot.baskets.map(basket => (basket.id === "b-narty" ? { ...basket, name: groupName } : basket)) } : snapshot;
 
@@ -98,6 +100,8 @@ const journalPayloads: Record<string, () => unknown> = {
   "/workouts": () => ({ sessions: journal.workouts }),
 };
 
+const mocked = mockJournal(journal);
+
 window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (mode === "offline") throw new TypeError("Failed to fetch");
   if (mode === "loading") return new Promise<Response>(() => undefined);
@@ -115,6 +119,9 @@ window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     return json({ ...visibleTo(crew, actor, admin), meId: actor, admin });
   }
   if (journalPayloads[path] && method === "GET") return json(journalPayloads[path]!());
+  if (method !== "GET" && query.get("savefail") === "1" && isJournalPath(path)) throw new TypeError("Failed to fetch");
+  const reply = mocked(method, path, init?.body ? JSON.parse(String(init.body)) : {});
+  if (reply) return reply.status === 204 ? new Response(null, { status: 204 }) : json(reply.body, reply.status);
   if (/^\/casino\/[^/]+\/grant$/.test(path) && method === "POST") {
     const { memberId, amount } = JSON.parse(String(init?.body ?? "{}")) as { memberId: string; amount: number };
     await new Promise(done => window.setTimeout(done, 320));

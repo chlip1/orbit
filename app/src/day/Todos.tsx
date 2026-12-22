@@ -1,269 +1,141 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Icon } from "@/design/Icon";
-import { BackLink, Segment, SectionHead } from "@/ui";
-import { useJournal, type Repeat, type Todo, type TodoPatch } from "./data";
-import { Check } from "./Habits";
-import { addDays, ageLabel, daysBetween, isoDay, relativeDayLabel, shortLabel } from "./lib/day";
+import { BackLink, SectionHead } from "@/ui";
+import { useJournal, type Todo } from "./data";
+import { taskGroups, taskMeta, withoutTick } from "./features/tasks/taskGroups";
+import { Check, ItemRow, Nudge, RowsLoading, useLinger } from "./Item";
+import { TaskSheet } from "./TaskSheet";
+import { useUndo } from "./useUndo";
 
-const STALE_DAYS = 14;
-const PAGE = 8;
+const PAGE = 10;
 
-export type TaskAction = "today" | "tomorrow" | "unplan";
-
-const ACTION_LABEL: Record<TaskAction, string> = { today: "Na dziś", tomorrow: "Na jutro", unplan: "Do backlogu" };
-
-/** Wiersz zadania: dotknięcie treści rozwija narzędzia (edycja, przeniesienie, usunięcie), więc nie wiszą stale. */
-export function TaskRow({
-  todo,
-  today,
-  date,
-  actions,
-  onPatch,
-  onRemove,
-}: {
-  todo: Todo;
-  today: string;
-  date: string;
-  actions?: TaskAction[];
-  onPatch: (changes: TodoPatch) => void;
-  onRemove: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(todo.text);
-
-  const commit = () => {
-    const value = draft.trim();
-    setEditing(false);
-    setOpen(false);
-    if (value && value !== todo.text) onPatch({ text: value });
-    else setDraft(todo.text);
-  };
-
-  const carried = todo.plannedFor && todo.plannedFor < date ? daysBetween(todo.plannedFor, date) : 0;
-  const stale = !todo.done && !todo.plannedFor && daysBetween(isoDay(new Date(todo.createdAt)), today) >= STALE_DAYS;
-  const when = !todo.done && !stale && carried === 0 && todo.plannedFor && todo.plannedFor > date ? relativeDayLabel(todo.plannedFor, today) : null;
-
+function TaskRow({ todo, date, today, onTick, onOpen }: { todo: Todo; date: string; today: string; onTick: () => void; onOpen: () => void }) {
+  const meta = taskMeta(todo, date, today);
   return (
-    <li className={`list-row todo${todo.done ? " done" : ""}${open ? " open" : ""}`}>
-      <div className="todo-line">
-        <Check done={todo.done} shape="square" label={todo.done ? `Odznacz: ${todo.text}` : `Odhacz: ${todo.text}`} onClick={() => onPatch({ done: !todo.done })} />
-        {editing ? (
-          <input
-            autoFocus
-            className="input todo-input"
-            value={draft}
-            onChange={event => setDraft(event.target.value)}
-            onBlur={commit}
-            onKeyDown={event => {
-              if (event.key === "Enter") commit();
-              if (event.key === "Escape") {
-                setDraft(todo.text);
-                setEditing(false);
-              }
-            }}
-            aria-label="Treść zadania"
-          />
-        ) : (
-          <button type="button" className="todo-text" aria-expanded={open} onClick={() => setOpen(current => !current)}>
-            {todo.text}
-          </button>
-        )}
-        <span className="todo-tags">
-          {todo.repeat && <Icon name="spin" className="todo-repeat" label="zadanie cykliczne" />}
-          {carried > 0 && <span className="tag warn">{carried === 1 ? "z wczoraj" : `${carried} dni`}</span>}
-          {stale && <span className="tag warn">wisi {ageLabel(todo.createdAt, today)}</span>}
-          {when && <span className="tag">{when}</span>}
-        </span>
-      </div>
-      {open && !editing && (
-        <div className="todo-tools">
-          <button type="button" className="chip" onClick={() => setEditing(true)}>
-            <Icon name="edit" /> Edytuj
-          </button>
-          {!todo.done &&
-            actions?.map(action => (
-              <button
-                key={action}
-                type="button"
-                className="chip"
-                onClick={() => {
-                  setOpen(false);
-                  onPatch({ plannedFor: action === "today" ? today : action === "tomorrow" ? addDays(today, 1) : null });
-                }}
-              >
-                <Icon name={action === "unplan" ? "x" : action === "today" ? "left" : "right"} /> {ACTION_LABEL[action]}
-              </button>
-            ))}
-          <button type="button" className="chip chip-danger" onClick={onRemove}>
-            <Icon name="trash" /> Usuń
-          </button>
-        </div>
-      )}
-    </li>
+    <ItemRow
+      title={todo.text}
+      done={todo.done}
+      openLabel={`Edytuj zadanie: ${todo.text}`}
+      onOpen={onOpen}
+      meta={
+        meta.length > 0 &&
+        meta.map((part, index) => (
+          <span key={part.text} className={part.late ? "late" : undefined}>
+            {index > 0 && " · "}
+            {part.text}
+          </span>
+        ))
+      }
+      check={<Check done={todo.done} shape="square" label={`${todo.text}: ${todo.done ? "zrobione, odznacz" : "odhacz"}`} onClick={onTick} />}
+    />
   );
 }
 
-export type When = "day" | "next" | "custom" | "backlog";
-
-export function TodoForm({ date, today, onDone, autoFocus = false }: { date: string; today: string; onDone?: () => void; autoFocus?: boolean }) {
-  const { addTodo } = useJournal();
-  const [text, setText] = useState("");
-  const [when, setWhen] = useState<When>("day");
-  const [customDate, setCustomDate] = useState(date);
-  const [repeat, setRepeat] = useState<Repeat | "none">("none");
-  useEffect(() => setCustomDate(date), [date]);
-  const isToday = date === today;
-  const plannedFor = when === "backlog" ? undefined : when === "day" ? date : when === "next" ? addDays(date, 1) : customDate;
-
-  const submit = () => {
-    const value = text.trim();
-    if (!value) return;
-    addTodo({ text: value, ...(plannedFor && { plannedFor }), ...(repeat !== "none" && { repeat }) });
-    setText("");
-    setRepeat("none");
-    onDone?.();
+export function useTasks() {
+  const { todos, patchTodo } = useJournal();
+  const undoable = useUndo();
+  const [ticked, linger] = useLinger();
+  const shown = useMemo(() => withoutTick(todos, ticked), [todos, ticked]);
+  const byId = useMemo(() => new Map(todos.map(todo => [todo.id, todo])), [todos]);
+  const tick = (todo: Todo) => {
+    if (!todo.done) {
+      linger(todo.id);
+      undoable(`Zrobione: ${todo.text}`, () => patchTodo(todo.id, { done: false }));
+    }
+    patchTodo(todo.id, { done: !todo.done });
   };
-
-  return (
-    <form
-      className="stack"
-      onSubmit={event => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      <label className="field">
-        <span>Co trzeba zrobić?</span>
-        <input autoFocus={autoFocus} value={text} onChange={event => setText(event.target.value)} maxLength={300} />
-      </label>
-      <div className="field">
-        <span>Kiedy</span>
-        <Segment
-          label="Kiedy"
-          value={when}
-          onChange={setWhen}
-          options={[
-            ["day", isToday ? "Dziś" : shortLabel(date)],
-            ["next", isToday ? "Jutro" : "Dzień później"],
-            ["custom", "Inny"],
-            ["backlog", "Backlog"],
-          ]}
-        />
-        {when === "custom" && <input type="date" value={customDate} onChange={event => setCustomDate(event.target.value)} aria-label="Wybierz dzień" />}
-      </div>
-      <div className="field">
-        <span>Powtarzaj</span>
-        <Segment
-          label="Powtarzaj"
-          value={repeat}
-          onChange={setRepeat}
-          options={[
-            ["none", "Nie"],
-            ["daily", "Dzień"],
-            ["weekly", "Tydzień"],
-            ["monthly", "Miesiąc"],
-          ]}
-        />
-      </div>
-      <button type="submit" className="btn primary wide" disabled={!text.trim()}>
-        Dodaj zadanie
-      </button>
-    </form>
-  );
+  return { shown, actual: (todo: Todo) => byId.get(todo.id) ?? todo, tick };
 }
 
-function Capped({ items, render }: { items: Todo[]; render: (todo: Todo) => ReactNode }) {
+export function TaskList({ open, done = [], date, today, tasks, onOpen }: { open: Todo[]; done?: Todo[]; date: string; today: string; tasks: ReturnType<typeof useTasks>; onOpen: (todo: Todo) => void }) {
+  const [showDone, setShowDone] = useState<boolean | null>(null);
   const [limit, setLimit] = useState(PAGE);
-  const rest = items.length - limit;
+  const doneOpen = showDone ?? done.length <= 3;
+  const row = (item: Todo) => {
+    const todo = tasks.actual(item);
+    return <TaskRow key={todo.id} todo={todo} date={date} today={today} onTick={() => tasks.tick(todo)} onOpen={() => onOpen(todo)} />;
+  };
   return (
-    <>
-      {items.slice(0, limit).map(render)}
-      {items.length > PAGE && (
-        <li className="list-row list-more">
-          <button type="button" className="link" onClick={() => setLimit(current => (rest > 0 ? current + PAGE : PAGE))}>
-            {rest > 0 ? `Pokaż więcej (${rest})` : "Pokaż mniej"}
+    <ul className="list items">
+      {open.slice(0, limit).map(row)}
+      {open.length > limit && (
+        <li className="item item-more">
+          <button type="button" className="link" onClick={() => setLimit(open.length)}>
+            Pokaż pozostałe ({open.length - limit})
           </button>
         </li>
       )}
-    </>
+      {done.length > 0 && (
+        <li className="item item-more">
+          <button type="button" className="fold" aria-expanded={doneOpen} onClick={() => setShowDone(!doneOpen)}>
+            Zrobione ({done.length})
+            <Icon name={doneOpen ? "up" : "down"} />
+          </button>
+        </li>
+      )}
+      {doneOpen && done.map(row)}
+    </ul>
   );
 }
 
-export function TodosScreen({ date, today }: { date: string; today: string }) {
-  const { todos, loading, patchTodo, removeTodo } = useJournal();
-  const [adding, setAdding] = useState(false);
-  const dueToday = useMemo(() => todos.filter(todo => !todo.done && todo.plannedFor && todo.plannedFor <= today).sort((a, b) => (a.plannedFor ?? "").localeCompare(b.plannedFor ?? "")), [todos, today]);
-  const upcoming = useMemo(() => todos.filter(todo => !todo.done && todo.plannedFor && todo.plannedFor > today).sort((a, b) => (a.plannedFor ?? "").localeCompare(b.plannedFor ?? "")), [todos, today]);
-  const backlog = useMemo(() => todos.filter(todo => !todo.done && !todo.plannedFor).sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [todos]);
-  const stale = useMemo(() => backlog.filter(todo => daysBetween(isoDay(new Date(todo.createdAt)), today) >= STALE_DAYS), [backlog, today]);
-  const overdue = dueToday.filter(todo => todo.plannedFor && todo.plannedFor < today).length;
-  const row = (actions: TaskAction[]) => (todo: Todo) => (
-    <TaskRow key={todo.id} todo={todo} today={today} date={today} actions={actions} onPatch={changes => patchTodo(todo.id, changes)} onRemove={() => removeTodo(todo.id)} />
-  );
+const DONE_SHOWN = 30;
+
+export function TodosScreen({ today, onAdd }: { today: string; onAdd: () => void }) {
+  const { todos, loading } = useJournal();
+  const tasks = useTasks();
+  const [editing, setEditing] = useState<string | null>(null);
+  const groups = useMemo(() => taskGroups(tasks.shown, today), [tasks.shown, today]);
+  const [showDone, setShowDone] = useState(false);
+  const edited = todos.find(todo => todo.id === editing);
+  const nothing = groups.due.length + groups.upcoming.length + groups.someday.length === 0;
+
+  const section = (id: string, title: string, open: Todo[], empty?: ReactNode) =>
+    (open.length > 0 || empty) && (
+      <section className="sec" aria-labelledby={id}>
+        <SectionHead title={title} id={id}>
+          {open.length > 0 && <span className="sec-meta num">{open.length}</span>}
+        </SectionHead>
+        {open.length > 0 ? <TaskList open={open} date={today} today={today} tasks={tasks} onOpen={todo => setEditing(todo.id)} /> : empty}
+      </section>
+    );
 
   return (
-    <div className="page">
+    <div className="page day">
       <BackLink href="#/dzien" label="Dzień" />
       <header className="page-head">
         <h1>Zadania</h1>
-        <p className="lead">
-          {loading
-            ? "Wczytuję…"
-            : dueToday.length + upcoming.length + backlog.length === 0
-              ? "Nic nie czeka."
-              : [dueToday.length > 0 && `${dueToday.length} na dziś`, upcoming.length > 0 && `${upcoming.length} później`, backlog.length > 0 && `${backlog.length} w backlogu`].filter(Boolean).join(" · ")}
-        </p>
+        {!loading && !nothing && <p className="lead">Dotknij zadania, żeby zmienić treść albo termin.</p>}
       </header>
 
-      <section className="sec">
-        <SectionHead title={`Do zrobienia · ${dueToday.length}`}>
-          {overdue > 0 ? <span className="tag warn">{overdue} zaległe</span> : !adding && (
-            <button type="button" className="link" onClick={() => setAdding(true)}>
-              <Icon name="plus" /> Nowe
-            </button>
-          )}
-        </SectionHead>
-        {adding && (
-          <div className="panel">
-            <TodoForm date={date} today={today} autoFocus onDone={() => setAdding(false)} />
-          </div>
-        )}
-        <ul className="list">
-          {loading && (
-            <li className="list-row">
-              <i className="sk sk-dot" />
-              <i className="sk w70" />
-            </li>
-          )}
-          {!loading && dueToday.length === 0 && <li className="list-empty">Na dziś nic nie czeka.</li>}
-          {dueToday.map(row(["tomorrow", "unplan"]))}
-        </ul>
-      </section>
-
-      {upcoming.length > 0 && (
+      {loading ? (
         <section className="sec">
-          <SectionHead title={`Zaplanowane dalej · ${upcoming.length}`} />
-          <ul className="list">
-            <Capped items={upcoming} render={row(["today", "unplan"])} />
-          </ul>
+          <RowsLoading count={5} />
+        </section>
+      ) : nothing ? (
+        <section className="sec">
+          <Nudge icon="task" title={groups.done.length > 0 ? "Wszystko zrobione" : "Nie masz jeszcze zadań"} action="Dodaj zadanie" onAction={onAdd}>
+            {groups.done.length > 0 ? "Żadne zadanie nie czeka." : "Wpisz, co masz zrobić. Termin możesz ustawić od razu albo później."}
+          </Nudge>
+        </section>
+      ) : (
+        <>
+          {section("sec-due", "Na dziś", groups.due, <p className="calm">Na dziś nic nie czeka.</p>)}
+          {section("sec-upcoming", "Zaplanowane", groups.upcoming)}
+          {section("sec-someday", "Bez terminu", groups.someday)}
+        </>
+      )}
+
+      {!loading && groups.done.length > 0 && (
+        <section className="sec">
+          <button type="button" className="fold" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+            Ostatnio zrobione
+            <Icon name={showDone ? "up" : "down"} />
+          </button>
+          {showDone && <TaskList open={groups.done.slice(0, DONE_SHOWN)} date={today} today={today} tasks={tasks} onOpen={todo => setEditing(todo.id)} />}
         </section>
       )}
 
-      {stale.length > 0 && (
-        <section className="sec">
-          <SectionHead title={`Wisi od dawna · ${stale.length}`} />
-          <p className="sec-lede">Leżą w backlogu ponad dwa tygodnie. Zaplanuj je albo odpuść; jedno i drugie jest w porządku.</p>
-          <ul className="list">{stale.map(row(["today", "tomorrow"]))}</ul>
-        </section>
-      )}
-
-      <section className="sec">
-        <SectionHead title={`Backlog · ${backlog.length}`} />
-        <ul className="list">
-          {backlog.length === 0 ? <li className="list-empty">Backlog jest pusty.</li> : <Capped items={backlog} render={row(["today", "tomorrow"])} />}
-        </ul>
-      </section>
+      {edited && <TaskSheet key={edited.id} todo={edited} today={today} onClose={() => setEditing(null)} />}
     </div>
   );
 }

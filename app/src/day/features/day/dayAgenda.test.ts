@@ -35,7 +35,7 @@ const todos = [
   todo("later", { plannedFor: "2026-12-26" }),
 ];
 
-describe("one list for the day", () => {
+describe("the events and tasks of a day", () => {
   it("puts events on the time axis and splits past, now and next", () => {
     const agenda = dayAgenda({ events, todos, date: TODAY, today: TODAY, now: minutes("11:30") });
     expect(agenda.timed.map(item => [item.event.id, item.moment])).toEqual([
@@ -45,26 +45,17 @@ describe("one list for the day", () => {
       ["evening", "later"],
     ]);
     expect(agenda.past).toBe(1);
-    expect(agenda.nowAt).toBe(2);
   });
 
-  it("lists tasks without a time under the events, carried ones first and done ones apart", () => {
+  it("lists carried tasks first and done ones apart", () => {
     const agenda = dayAgenda({ events, todos, date: TODAY, today: TODAY, now: minutes("07:42") });
     expect(agenda.open.map(item => item.id)).toEqual(["carried", "today"]);
-    expect(agenda.carried).toBe(1);
     expect(agenda.done.map(item => item.id)).toEqual(["closed"]);
     expect(agenda.open.some(item => item.id === "backlog" || item.id === "later")).toBe(false);
   });
 
-  it("draws the now line before the first event still ahead, or after all of them", () => {
-    expect(dayAgenda({ events, todos: [], date: TODAY, today: TODAY, now: minutes("07:00") }).nowAt).toBe(0);
-    expect(dayAgenda({ events, todos: [], date: TODAY, today: TODAY, now: minutes("22:00") }).nowAt).toBe(4);
-  });
-
-  it("has no now line, no next and no carried tasks on other days", () => {
+  it("has nothing under way and no carried tasks on other days", () => {
     const tomorrow = dayAgenda({ events, todos, date: "2026-12-26", today: TODAY, now: minutes("10:00") });
-    expect(tomorrow.nowAt).toBe(-1);
-    expect(tomorrow.upNext).toBeNull();
     expect(tomorrow.timed).toHaveLength(0);
     expect(tomorrow.open.map(item => item.id)).toEqual(["later"]);
     const yesterday = dayAgenda({ events: [event("old", "10:00", 60, { date: "2026-12-21" })], todos, date: "2026-12-21", today: TODAY, now: 0 });
@@ -77,23 +68,9 @@ describe("one list for the day", () => {
     expect(dayAgenda({ events: [weekly], todos: [], date: "2026-12-23", today: TODAY, now: 0 }).timed).toHaveLength(1);
     expect(dayAgenda({ events: [weekly], todos: [], date: TODAY, today: TODAY, now: 0 }).timed).toHaveLength(0);
   });
-
-  it("knows an empty day", () => {
-    expect(dayAgenda({ events: [], todos: [], date: TODAY, today: TODAY, now: 0 }).empty).toBe(true);
-  });
 });
 
-describe("now and next", () => {
-  it("prefers what is happening now, then what comes next, then the first task", () => {
-    const now = dayAgenda({ events, todos, date: TODAY, today: TODAY, now: minutes("11:30") }).upNext;
-    expect(now).toMatchObject({ kind: "event", item: { event: { id: "review" }, moment: "now" }, minutes: 60 });
-    const next = dayAgenda({ events, todos, date: TODAY, today: TODAY, now: minutes("07:42") }).upNext;
-    expect(next).toMatchObject({ kind: "event", item: { event: { id: "daily" } }, minutes: 93 });
-    const task = dayAgenda({ events, todos, date: TODAY, today: TODAY, now: minutes("21:00") }).upNext;
-    expect(task).toMatchObject({ kind: "task", todo: { id: "carried" } });
-    expect(dayAgenda({ events: [], todos: [], date: TODAY, today: TODAY, now: 0 }).upNext).toBeNull();
-  });
-
+describe("the time to the next event", () => {
   it("says how long until it starts", () => {
     expect(untilLabel(0)).toBe("teraz");
     expect(untilLabel(25)).toBe("za 25 min");

@@ -28,8 +28,8 @@ const WORK_DAYS = [0, 1, 2, 3, 4];
 export const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every(day => b.includes(day));
 
 export const DAY_PRESETS: { label: string; days: number[] }[] = [
-  { label: "codziennie", days: ALL_DAYS },
-  { label: "pn–pt", days: WORK_DAYS },
+  { label: "Codziennie", days: ALL_DAYS },
+  { label: "Dni robocze", days: WORK_DAYS },
 ];
 
 export function daysOfVersion(version: HabitVersion | undefined) {

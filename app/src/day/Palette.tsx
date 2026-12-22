@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/design/Icon";
 import { groupSummaries } from "@/groups";
-import { gamesHref } from "@/routes";
+import { gamesHref, hrefOf } from "@/routes";
 import { seenGroups } from "@/seen";
 import { useStore } from "@/store";
 import { seenAt } from "@/trust";
+import { useToast } from "@/ui";
 import { useJournal } from "./data";
 import { shortLabel, useToday } from "./lib/day";
 
@@ -14,6 +15,7 @@ type Item = { group: string; label: string; hint?: string; run: () => void };
 export function Palette({ onClose, onGo }: { onClose: () => void; onGo: (hash: string, day?: string) => void }) {
   const { todos, notes, events, features, addTodo, addNote } = useJournal();
   const store = useStore();
+  const toast = useToast();
   const today = useToday();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -53,8 +55,12 @@ export function Palette({ onClose, onGo }: { onClose: () => void; onGo: (hash: s
     const needle = query.trim().toLowerCase();
     const out: Item[] = [];
     if (needle) {
-      out.push({ group: "Dopisz", label: `Zadanie: „${query.trim()}”`, hint: "na dziś", run: () => addTodo({ text: query.trim(), plannedFor: today }) });
-      out.push({ group: "Dopisz", label: `Notatka: „${query.trim()}”`, hint: "dziś", run: () => addNote(query.trim(), today) });
+      out.push({ group: "Dopisz", label: `Zadanie: „${query.trim()}”`, hint: "na dziś", run: () => void addTodo({ text: query.trim(), plannedFor: today }).then(created => created && toast("Dodane zadanie, na dziś")) });
+      out.push({ group: "Dopisz", label: `Notatka: „${query.trim()}”`, hint: "dziś", run: () =>
+          void addNote(query.trim(), today).then(
+            () => toast("Dodana notatka"),
+            () => toast("Notatka się nie zapisała. Sprawdź połączenie."),
+          ) });
     }
     for (const place of places) if (!needle || place.label.toLowerCase().includes(needle)) out.push({ group: "Przejdź", label: place.label, run: () => onGo(place.hash) });
     if (needle) {
@@ -63,10 +69,10 @@ export function Palette({ onClose, onGo }: { onClose: () => void; onGo: (hash: s
       for (const event of events.filter(item => item.title.toLowerCase().includes(needle)).slice(0, 5))
         out.push({ group: "Kalendarz", label: event.title, hint: `${event.time} · ${shortLabel(event.date)}`, run: () => onGo("#/dzien/plan", event.date) });
       for (const note of notes.filter(item => item.text.toLowerCase().includes(needle)).slice(0, 5))
-        out.push({ group: "Notatki", label: note.text.split("\n")[0]!.slice(0, 70), hint: shortLabel(note.day), run: () => onGo("#/dzien/notatki", note.day) });
+        out.push({ group: "Notatki", label: note.text.split("\n")[0]!.slice(0, 70), hint: shortLabel(note.day), run: () => onGo(hrefOf({ tab: "day", view: "note", note: note.id })) });
     }
     return out.slice(0, 18);
-  }, [query, places, todos, notes, events, today, addTodo, addNote, onGo]);
+  }, [query, places, todos, notes, events, today, addTodo, addNote, onGo, toast]);
 
   useEffect(() => setActive(0), [query]);
 
