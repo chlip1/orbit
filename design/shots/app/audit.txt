@@ -98,18 +98,78 @@ viewport=390 scrollWidth=390
 OVERFLOW 0
 SMALL TARGETS 0
 
-## dzien-co-dodac
+## dzien-nowe-zadanie
 viewport=390 scrollWidth=390
 OVERFLOW 0
 SMALL TARGETS 0
 
-## dzien-co-dodac-popraw
+## dzien-nowy-nawyk
 viewport=390 scrollWidth=390
 OVERFLOW 0
 SMALL TARGETS 0
 
-## dzien-co-dodac-nawyk
+## dzien-nowe-wydarzenie
 viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-nowa-notatka
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-notatka
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-notatka-podglad
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-notatka-iphone
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-notatka-blad
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-edycja-zadania
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-edycja-nawyku
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-edycja-nawyku-320
+viewport=320 scrollWidth=320
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-usun-nawyk
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-odhaczone
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-usuniete
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-320
+viewport=320 scrollWidth=320
 OVERFLOW 0
 SMALL TARGETS 0
 
@@ -353,6 +413,31 @@ viewport=390 scrollWidth=390
 OVERFLOW 0
 SMALL TARGETS 0
 
+## gra-ruletka-stol
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gra-ruletka-zetony
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gra-ruletka-split
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gra-ruletka-zero
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gra-ruletka-dol
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
 ## gra-rakieta
 viewport=390 scrollWidth=390
 OVERFLOW 0
@@ -389,6 +474,16 @@ OVERFLOW 0
 SMALL TARGETS 0
 
 ## desktop-dzien
+viewport=1280 scrollWidth=1280
+OVERFLOW 0
+SMALL TARGETS 0
+
+## desktop-dzien-notatka
+viewport=1280 scrollWidth=1280
+OVERFLOW 0
+SMALL TARGETS 0
+
+## desktop-dzien-plan
 viewport=1280 scrollWidth=1280
 OVERFLOW 0
 SMALL TARGETS 0
