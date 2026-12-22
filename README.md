@@ -50,14 +50,14 @@ admin; there is no public sign-up.
 
 ## Features
 
-| Tab       | What it does                                                                                                                                                                                                                                                                                                                |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Dzień** | The private journal on one screen: the day orbit (habits as moons), one „Co dodać?” field that reads a Polish sentence („jutro 9 spotkanie z Elą”), now and next, habit tiles, and the day plan as one list of events and to-dos. The calendar opens from the date, notes, all to-dos and habit history sit under „Więcej”. |
-| **Ekipa** | Shared expenses in separate groups („Cała ekipa”, a ski trip, a flat): my balance in each group, who owes whom, the expenses, comments, a change log and a trip plan.                                                                                                                                                       |
-| **Gry**   | Wheel of fortune, roulette, rocket, blackjack and a race, played live on the group's chips. The wheel can decide who pays the bill.                                                                                                                                                                                         |
-| **Ty**    | Profile and photo, statistics, workouts, theme (light, dark, auto), sounds, password, install on the home screen, and the admin panel.                                                                                                                                                                                      |
+| Tab       | What it does                                                                                                                                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Dzień** | The private journal of one day: the day orbit (habits as moons), a week strip, and separate sections for habits, tasks and notes. One tap ticks, a tap on the name edits, everything can be undone, notes save themselves. The calendar opens from the date. |
+| **Ekipa** | Shared expenses in separate groups („Cała ekipa”, a ski trip, a flat): my balance in each group, who owes whom, the expenses, comments, a change log and a trip plan.                                                                                        |
+| **Gry**   | Wheel of fortune, roulette, rocket, blackjack and a race, played live on the group's chips. The wheel can decide who pays the bill.                                                                                                                          |
+| **Ty**    | Profile and photo, statistics, workouts, theme (light, dark, auto), sounds, password, install on the home screen, and the admin panel.                                                                                                                       |
 
-The contextual „+” adds what fits the tab: on Dzień the same „Co dodać?” field (it tells a to-do, event, habit, note or goal apart by itself), an expense with its own amount
+The contextual „+” adds what fits the tab: on Dzień a choice of task, habit, note, event or goal, an expense with its own amount
 keypad on Ekipa. The app works offline with the last state it saw, in both themes, at 390 × 844 first and on a desktop
 second.
 
@@ -65,7 +65,7 @@ second.
 
 <table>
   <tr>
-    <td width="25%"><img src="design/shots/app/dzien-dark.png" alt="Dzień: the day orbit, the Co dodać field, the next event and today's habits" /></td>
+    <td width="25%"><img src="design/shots/app/dzien-dark.png" alt="Dzień: the day orbit, the week strip, today's habits and tasks" /></td>
     <td width="25%"><img src="design/shots/app/ekipa-grupy-light.png" alt="Ekipa: my groups with my balance in each" /></td>
     <td width="25%"><img src="design/shots/app/dodaj-wydatek-dark.png" alt="Adding an expense with the amount keypad" /></td>
     <td width="25%"><img src="design/shots/app/gry-dark.png" alt="Gry: the games of a group" /></td>

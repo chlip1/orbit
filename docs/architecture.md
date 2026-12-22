@@ -75,13 +75,15 @@ One app in `app/` (React 19, Vite, plain CSS), one router, one session, one serv
 | `src/store.tsx`, `src/groups.ts`  | Crew data from `GET /v1/state`, scoping to one group, balances and new activity per group                              |
 | `harness/`                        | The whole app against a mocked API (both the crew and the journal, several groups)                                     |
 | `tools/shots.ts`                  | 390 × 844 and desktop screenshots in both themes into `design/shots/app/`, with an audit of overflow and touch targets |
+| `tools/flows.ts`                  | The journal's flows clicked through on a phone-sized screen against the harness                                        |
 
 ### Routes
 
 | Address                                                                                  | Screen                                                           |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `#/dzien`, `#/dzien/plan`, `#/dzien/notatki`                                             | Dzień: today, the calendar (from the date), notes (from Więcej)  |
-| `#/dzien/zadania`, `#/dzien/nawyki`                                                      | All to-dos, habit management and history                         |
+| `#/dzien`, `#/dzien/plan`                                                                | Dzień: one day, the calendar (from the date)                     |
+| `#/dzien/zadania`, `#/dzien/nawyki`, `#/dzien/notatki`                                   | All to-dos, habits with their history, notes                     |
+| `#/dzien/notatki/<id>`, `/nowa`, `/nowa/<date>`                                          | One note on the full screen, a new note                          |
 | `#/ekipa`                                                                                | List of my groups with my balance in each and new activity       |
 | `#/g/<group>` (`all` = whole crew)                                                       | Group: balance, who owes whom, expenses                          |
 | `#/g/<group>/historia`, `/ekipa`, `/ekipa/<member>`, `/plan`                             | History and change log, members, a member's card, trip plan      |
