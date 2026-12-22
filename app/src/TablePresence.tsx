@@ -19,7 +19,23 @@ export function shouldCheckIn(): boolean {
   return true;
 }
 
-export function TablePresence({ scope, game, present, ready = [], label = "Przy stole" }: { scope: string; game: string; present?: string[]; ready?: string[]; label?: string }) {
+type Presence = { scope: string; game: string; present?: string[]; ready?: string[]; label?: string };
+
+const FACES = 3;
+
+export function GameTop({ onBack, ...presence }: Presence & { onBack: () => void }) {
+  return (
+    <div className="game-top">
+      <button type="button" className="back" onClick={onBack}>
+        <Icon name="left" />
+        Gry
+      </button>
+      <TablePresence {...presence} />
+    </div>
+  );
+}
+
+export function TablePresence({ scope, game, present, ready = [], label = "Przy stole" }: Presence) {
   const { me, memberById } = useStore();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const known = useRef<Set<string> | null>(null);
@@ -63,17 +79,17 @@ export function TablePresence({ scope, game, present, ready = [], label = "Przy 
   return (
     <>
       {present && present.length > 0 && (
-        <div className="table-presence" aria-label={label}>
+        <div className="table-presence" role="group" aria-label={`${label}: ${present.map(id => (id === me?.id ? "ty" : name(id))).join(", ")}`}>
           <span className="presence-dot" aria-hidden="true" />
-          <span className="presence-label">{label}:</span>
+          <span className="presence-label">{label}</span>
           <span className="presence-faces">
-            {present.map(id => (
+            {present.slice(0, FACES).map(id => (
               <span key={id} className="presence-face" title={name(id)}>
                 <Avatar member={memberById.get(id)} size={24} />
               </span>
             ))}
           </span>
-          <span className="presence-names">{present.map(id => (id === me?.id ? "ty" : name(id))).join(", ")}</span>
+          {present.length > FACES && <span className="presence-more num">+{present.length - FACES}</span>}
         </div>
       )}
       <div className="toasts" aria-live="polite">

@@ -26,6 +26,7 @@ import { emptyCrew, ME, seenGroups, snapshot } from "./fixtures";
  *   groupname=<tekst> inna nazwa grupy b-narty (długie nazwy w nagłówku)
  *   savefail=1       zapisy w dzienniku kończą się błędem sieci
  *   casino=busy      przy ruletce leżą już żetony innych i moje, z historią kilku zakręceń
+ *   table=busy       w rakiecie, blackjacku i wyścigu siedzą już inni ze swoimi stawkami
  */
 const query = new URLSearchParams(location.search);
 const mode = query.get("mode") ?? "full";
@@ -85,9 +86,32 @@ const table = {
         seat(actor, [{ type: "straight", value: 17, amount: 50 }, { type: "numbers", numbers: [19, 20, 21], amount: 50 }, { type: "numbers", numbers: [28, 29, 30, 31, 32, 33], amount: 100 }, { type: "column", value: 3, amount: 50 }]),
       ]
     : ([] as HarnessBets[]),
-  spins: busyCasino ? [32, 0, 17, 8, 23, 4, 11].map((number, index) => ({ id: `s${index}`, at: new Date(Date.now() - index * 90_000).toISOString(), number, results: [] })) : [],
+  spins: busyCasino ? [32, 0, 17, 8, 23, 4, 11, 29, 14, 36, 2, 19, 26, 5, 30].map((number, index) => ({ id: `s${index}`, at: new Date(Date.now() - index * 90_000).toISOString(), number, results: [] })) : [],
   present: busyCasino ? [actor, "m-ela", "m-jarema"] : [actor],
 };
+
+const busyTable = query.get("table") === "busy";
+const presentAtTable = busyTable ? snapshot.members.slice(0, 5).map(member => member.id) : [actor];
+const rocketBet = (memberId: string, amount: number, auto: number | null = null, ready = false) => ({ memberId, amount, auto, ready, cashout: null, returned: null });
+const bjSeat = (memberId: string, bet: number, ready = false) => ({ memberId, bet, ready, hands: [] });
+type HarnessRaceBet = { runnerId: string; kind: string; amount: number };
+const raceRow = (memberId: string, bets: HarnessRaceBet[], ready = false) => ({ memberId, bets, total: bets.reduce((sum, bet) => sum + bet.amount, 0), ready });
+let rocketBets = busyTable ? [rocketBet("m-ela", 100, 2, true)] : [];
+let bjSeats = busyTable ? [bjSeat("m-ela", 100, true)] : [];
+let raceBets = busyTable ? [raceRow("m-ela", [{ runnerId: "m-jarema", kind: "win", amount: 100 }], true)] : [];
+const charge = (before: number, after: number) => {
+  const row = players.find(item => item.memberId === actor);
+  if (!row || row.balance + before - after < 0) return false;
+  row.balance += before - after;
+  return true;
+};
+const upsert = <T extends { memberId: string }>(rows: T[], next: T | null): T[] => {
+  const at = rows.findIndex(row => row.memberId === actor);
+  if (!next) return rows.filter(row => row.memberId !== actor);
+  return at < 0 ? [...rows, next] : rows.map((row, index) => (index === at ? next : row));
+};
+const mark = <T extends { memberId: string; ready: boolean }>(rows: T[], ready: boolean): T[] => rows.map(row => (row.memberId === actor ? { ...row, ready } : row));
+const tooFew = () => json({ error: "not_enough_chips" }, 400);
 
 const journalPayloads: Record<string, () => unknown> = {
   "/todos": () => ({ todos: journal.todos }),
@@ -134,14 +158,39 @@ window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (/^\/casino\/[^/]+\/bets$/.test(path) && method === "PUT") {
     const { bets } = JSON.parse(String(init?.body ?? "{}")) as { bets: HarnessBet[] };
-    table.bets = [...table.bets.filter(row => row.memberId !== actor), ...(bets.length ? [seat(actor, bets)] : [])];
+    const next = seat(actor, bets);
+    if (!charge(table.bets.find(row => row.memberId === actor)?.total ?? 0, next.total)) return tooFew();
+    table.bets = [...table.bets.filter(row => row.memberId !== actor), ...(bets.length ? [next] : [])];
     return json(table);
+  }
+  if (/^\/(casino|rocket|blackjack|race)\/[^/]+\/ready$/.test(path) && method === "POST") {
+    const { ready } = JSON.parse(String(init?.body ?? "{}")) as { ready: boolean };
+    table.bets = mark(table.bets, ready && path.startsWith("/casino")) as HarnessBets[];
+    if (path.startsWith("/rocket")) rocketBets = mark(rocketBets, ready);
+    if (path.startsWith("/blackjack")) bjSeats = mark(bjSeats, ready);
+    if (path.startsWith("/race")) raceBets = mark(raceBets, ready);
+  }
+  if (/^\/rocket\/[^/]+\/bet$/.test(path) && method === "PUT") {
+    const { amount, auto } = JSON.parse(String(init?.body ?? "{}")) as { amount: number; auto: number | null };
+    if (!charge(rocketBets.find(row => row.memberId === actor)?.amount ?? 0, amount)) return tooFew();
+    rocketBets = upsert(rocketBets, amount ? rocketBet(actor, amount, auto) : null);
+  }
+  if (/^\/blackjack\/[^/]+\/bet$/.test(path) && method === "PUT") {
+    const { amount } = JSON.parse(String(init?.body ?? "{}")) as { amount: number };
+    if (!charge(bjSeats.find(row => row.memberId === actor)?.bet ?? 0, amount)) return tooFew();
+    bjSeats = upsert(bjSeats, amount ? bjSeat(actor, amount) : null);
+  }
+  if (/^\/race\/[^/]+\/bets$/.test(path) && method === "PUT") {
+    const { bets } = JSON.parse(String(init?.body ?? "{}")) as { bets: HarnessRaceBet[] };
+    const next = raceRow(actor, bets);
+    if (!charge(raceBets.find(row => row.memberId === actor)?.total ?? 0, next.total)) return tooFew();
+    raceBets = upsert(raceBets, bets.length ? next : null);
   }
   if (/^\/casino\//.test(path)) return json(table);
   if (/^\/wheel\//.test(path)) return json({ now: Date.now(), spins: [], present: [actor] });
-  if (/^\/rocket\//.test(path)) return json({ ...table, k: 1, phase: "betting", startAt: null, hash: null, history: [1.42, 3.1, 1.05, 7.8, 2.2], last: null });
-  if (/^\/blackjack\//.test(path)) return json({ ...table, version: 1, phase: "betting", shoeLeft: 300, shoeSize: 312, seats: [], dealer: [], dealerTotal: 0, turn: null, deadline: null, last: null });
-  if (/^\/race\//.test(path)) return json({ ...table, runners: snapshot.members.slice(0, 4).map(member => member.id), races: [] });
+  if (/^\/rocket\//.test(path)) return json({ ...table, now: Date.now(), present: presentAtTable, bets: rocketBets, k: 1, phase: "betting", startAt: null, hash: null, history: [1.42, 3.1, 1.05, 7.8, 2.2], last: null });
+  if (/^\/blackjack\//.test(path)) return json({ ...table, now: Date.now(), present: presentAtTable, version: 1, phase: "betting", shoeLeft: 300, shoeSize: 312, seats: bjSeats, dealer: [], dealerTotal: 0, turn: null, deadline: null, last: null });
+  if (/^\/race\//.test(path)) return json({ ...table, present: presentAtTable, bets: raceBets, runners: snapshot.members.slice(0, 4).map(member => member.id), races: [] });
   if (/^\/trip\//.test(path)) return json({ error: "no_trip" }, 404);
   if (path === "/receipts" && method === "POST") return json({ uploadUrl: "/harness-upload", receiptKey: `media/receipts/${actor}/nowy.jpg` });
   if (url === "/harness-upload") return new Response(null, { status: 200 });

@@ -5,10 +5,9 @@ import { DEFAULT_CATEGORY } from "../model";
 import { parseMoney, formatMoney } from "../money";
 import { sfx, unlock } from "../sfx";
 import { useStore } from "../store";
-import { TablePresence } from "../TablePresence";
+import { GameTop } from "../TablePresence";
 import { CompactReceipt } from "../trust";
 import { Avatar, initials, inkFor, MemberPicker } from "../ui";
-import { Icon } from "../design/Icon";
 
 /**
  * Losowanie „kto robi”: koło z osobami z grupy. Losuje serwer, a wszyscy przy kole oglądają to samo kręcenie.
@@ -182,12 +181,7 @@ export function Wheel({ scope, onBack }: { scope: string; onBack: () => void }) 
 
   return (
     <div className="page page-game wheel-screen" onPointerDown={unlock}>
-      <button type="button" className="back" onClick={onBack}>
-        <Icon name="left" />
-        Gry
-      </button>
-
-      <TablePresence scope={scope} game="wheel" present={present} label="Przy kole" />
+      <GameTop onBack={onBack} scope={scope} game="wheel" present={present} label="Przy kole" />
 
       <section className="board-panel fortune-panel">
         <div className="panel-head">
