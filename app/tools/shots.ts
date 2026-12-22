@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import { chromium, webkit, type Page } from "playwright";
 
-type Step = { click?: string; tap?: string; tapEach?: string; fill?: [string, string]; pause?: number };
+type Step = { click?: string; tap?: string; tapEach?: string; fill?: [string, string]; receipt?: boolean; pause?: number };
 type Screen = {
   name: string;
   hash?: string;
@@ -29,6 +29,8 @@ const engine = process.env.ENGINE === "webkit" ? webkit : chromium;
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
 const RECEIPT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160"><rect width="120" height="160" fill="#f4f1e8"/><g fill="#9a978d"><rect x="16" y="20" width="70" height="8"/><rect x="16" y="40" width="88" height="5"/><rect x="16" y="54" width="60" height="5"/><rect x="16" y="68" width="76" height="5"/><rect x="16" y="120" width="88" height="10"/></g></svg>`;
+
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 const server = createServer(async (request, response) => {
   const path = decodeURIComponent(new URL(request.url ?? "/", "http://x").pathname);
@@ -93,7 +95,7 @@ const SCREENS: Screen[] = [
   { name: "dzien-przewiniecie", hash: "/dzien", scroll: 560 },
   { name: "ekipa-grupy", hash: "/ekipa" },
   { name: "ekipa-wybor-grupy", hash: "/ekipa", query: "last=none", steps: [{ click: ".tab-add" }] },
-  { name: "ekipa-szybki-wydatek", hash: "/ekipa", steps: [{ click: ".lead-actions .btn.primary" }] },
+  { name: "ekipa-szybki-wydatek", hash: "/ekipa", steps: [{ click: ".tab-add" }] },
   { name: "ekipa-pierwszy-raz", hash: "/ekipa", query: "last=none" },
   { name: "grupa", hash: "/g/b-narty" },
   { name: "grupa-przewiniecie", hash: "/g/b-narty", scroll: 760 },
@@ -104,16 +106,20 @@ const SCREENS: Screen[] = [
   { name: "grupa-dluga-nazwa", hash: "/g/b-narty", query: "groupname=Wyjazd integracyjny nad morze" },
   { name: "grupa-najdluzsza-nazwa", hash: "/g/b-narty", query: "groupname=Wyjazd integracyjny Mazury sierpień 2027" },
   { name: "grupa-najdluzsza-nazwa-320", hash: "/g/b-narty", query: "groupname=Wyjazd integracyjny Mazury sierpień 2027", width: 320, height: 568 },
-  { name: "grupa-jedno-slowo-320", hash: "/g/b-narty/historia", query: "groupname=Konstantynopolitańczykowianeczka", width: 320, height: 568 },
+  { name: "grupa-jedno-slowo-320", hash: "/g/b-narty", query: "groupname=Konstantynopolitańczykowianeczka", width: 320, height: 568 },
   { name: "grupa-czeka", hash: "/g/b-mieszkanie" },
   { name: "grupa-pusta", hash: "/g/b-majowka" },
   { name: "grupa-obca", hash: "/g/b-kawalerski" },
-  { name: "dodaj-wydatek", hash: "/g/b-narty", steps: [{ click: ".tab-add" }, ...keypad("84,5"), { fill: [".title-input", "Kawa i szarlotka"] }] },
+  { name: "dodaj-wydatek", hash: "/g/b-narty", query: "safe=1", steps: [{ click: ".tab-add" }, ...keypad("84,5"), { fill: [".title-input", "Kawa i szarlotka"] }, { receipt: true, pause: 500 }] },
   { name: "dodaj-wydatek-pusty", hash: "/g/b-narty", touch: true, steps: [{ tap: ".tab-add" }] },
-  { name: "dodaj-wydatek-podzial", hash: "/g/b-narty", query: "safe=1", touch: true, steps: [{ tap: ".tab-add" }, ...keypad("120"), { tapEach: ".split .pick" }, { tap: '.split [data-pick="m-mietek"]' }] },
-  { name: "dodaj-wydatek-podzial-320", hash: "/g/b-narty", width: 320, height: 568, touch: true, steps: [{ tap: ".tab-add" }, ...keypad("120"), { tapEach: ".split .pick" }, { tap: '.split [data-pick="m-ela"]' }] },
-  { name: "dodaj-wydatek-kwotami", hash: "/g/b-narty", steps: [{ click: ".tab-add" }, ...keypad("120"), { click: ".split-mode button:nth-child(2)" }] },
-  { name: "wydatek-szczegoly", hash: "/g/b-narty", steps: [{ click: ".expenses .list-row" }] },
+  { name: "dodaj-wydatek-podzial", hash: "/g/b-narty", query: "safe=1", touch: true, steps: [{ tap: ".tab-add" }, ...keypad("120"), { tapEach: ".split [data-pick]" }, { tap: '.split [data-pick="m-mietek"]' }] },
+  { name: "dodaj-wydatek-podzial-320", hash: "/g/b-narty", width: 320, height: 568, touch: true, steps: [{ tap: ".tab-add" }, ...keypad("120"), { tapEach: ".split [data-pick]" }, { tap: '.split [data-pick="m-ela"]' }] },
+  { name: "dodaj-wydatek-kwotami", hash: "/g/b-narty", steps: [{ click: ".tab-add" }, ...keypad("120"), { click: ".split .seg button:nth-child(2)" }, { click: '[data-amount="m-ela"]' }, ...keypad("50"), { click: '[data-amount="m-jarema"]' }] },
+  { name: "wydatek-szczegoly", hash: "/g/b-narty", steps: [{ click: ".entry:has-text('Pizza')" }] },
+  { name: "wydatek-moj", hash: "/g/b-narty", steps: [{ click: ".entry:has-text('Kawa')" }] },
+  { name: "rozlicz", hash: "/g/b-narty", steps: [{ click: ".settle-up" }] },
+  { name: "rozlicz-kwota", hash: "/g/b-narty", steps: [{ click: ".debt" }] },
+  { name: "rozlicz-inna-kwota", hash: "/g/b-narty", query: "safe=1", steps: [{ click: ".debt" }, { click: ".settle-parts .chip:nth-child(3)" }] },
   { name: "historia", hash: "/g/b-narty/historia" },
   { name: "czlonkowie", hash: "/g/b-narty/ekipa" },
   { name: "ekipa-bez-grup", hash: "/ekipa", query: "mode=empty" },
@@ -213,6 +219,7 @@ const worker = async () => {
       if (step.click) await page.click(step.click, { timeout: 3000 }).catch((error: Error) => errors.push(`click ${step.click}: ${error.message.split("\n")[0]}`));
       if (step.tap) await page.tap(step.tap, { timeout: 3000 }).catch((error: Error) => errors.push(`tap ${step.tap}: ${error.message.split("\n")[0]}`));
       if (step.tapEach) errors.push(...(await tapEach(page, step.tapEach)));
+      if (step.receipt) await page.setInputFiles(".receipt-compact + input", { name: "paragon.png", mimeType: "image/png", buffer: PIXEL }).catch((error: Error) => errors.push(`receipt: ${error.message.split("\n")[0]}`));
       if (step.fill) await page.fill(step.fill[0], step.fill[1]).catch((error: Error) => errors.push(`fill: ${error.message.split("\n")[0]}`));
       await page.waitForTimeout(step.pause ?? 160);
     }

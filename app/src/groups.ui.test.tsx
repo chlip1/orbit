@@ -75,6 +75,46 @@ describe("crew screens for someone outside a group", () => {
   });
 });
 
+const debtsIn = (html: string) => [...html.matchAll(/data-debt="([^"]+)&gt;([^"]+)"/g)].map(match => `${match[1]}>${match[2]}`);
+
+describe("the group's expenses screen", () => {
+  it("starts with who owes whom and the settle button, before any expense", () => {
+    const html = render("m-lukasz", "#/g/b-narty");
+    expect(debtsIn(html)).toEqual(["m-lukasz>m-ela", "m-lukasz>m-jarema", "m-mietek>m-lukasz"]);
+    const settle = html.indexOf("Rozlicz się");
+    expect(settle).toBeGreaterThan(html.indexOf("data-debt"));
+    expect(html.indexOf("Skipassy na trzy dni")).toBeGreaterThan(settle);
+  });
+
+  it("lists every expense and payment of the group on the same screen", () => {
+    const html = render("m-lukasz", "#/g/b-narty");
+    for (const expense of snapshot.expenses.filter(item => item.basketId === "b-narty")) expect(html).toContain(expense.title);
+    expect(html).toContain("spłata długu");
+    expect(html).not.toContain(">Saldo<");
+  });
+
+  it("says what each expense means for me", () => {
+    const html = render("m-lukasz", "#/g/b-narty");
+    expect(html).toContain("twoja część");
+    expect(html).toContain("za innych");
+    expect(html).toContain("nie liczy się");
+  });
+
+  it("offers no settling while the only debt waits for my confirmation", () => {
+    const html = render("m-lukasz", "#/g/b-mieszkanie");
+    expect(debtsIn(html)).toEqual(["m-bronia>m-lukasz"]);
+    expect(html).toContain("potwierdź odbiór");
+    expect(html).not.toContain("Rozlicz się");
+  });
+
+  it("keeps the change log one step away", () => {
+    expect(render("m-lukasz", "#/g/b-narty")).toContain('href="#/g/b-narty/historia"');
+    const log = render("m-lukasz", "#/g/b-narty/historia");
+    expect(log).toContain("Dziennik zmian");
+    expect(log).toContain("kwestionuje „Grzaniec na górze”");
+  });
+});
+
 describe("the last group on top of the crew tab", () => {
   const leadName = (html: string) => /id="lead-group-name">([^<]+)</.exec(html)?.[1];
 
@@ -82,7 +122,7 @@ describe("the last group on top of the crew tab", () => {
     const html = render("m-lukasz", null, false, "b-mieszkanie");
     expect(leadName(html)).toBe("Mieszkanie");
     expect(html).toContain("Pozostałe grupy");
-    expect(html).toContain("Wydatek");
+    expect(html).toContain('href="#/g/b-mieszkanie"');
     expect(html.indexOf("Mieszkanie")).toBeLessThan(html.indexOf("Narty · Białka"));
   });
 
@@ -97,10 +137,9 @@ describe("the last group on top of the crew tab", () => {
   it("shows only my own transfers of the lead group", () => {
     const html = render("m-lukasz", null, false, "b-narty");
     expect(leadName(html)).toBe("Narty · Białka");
-    const moves = /<ul class="lead-moves">([^]*?)<\/ul>/.exec(html)?.[1] ?? "";
-    const pairs = [...moves.matchAll(/<span class="lead-pair">([^]*?)<\/span>/g)].map(match => match[1]!.replace(/<svg[^]*?<\/svg>/g, "→").replace(/\s+/g, " ").trim());
-    expect(pairs.length).toBeGreaterThan(0);
-    for (const pair of pairs) expect(pair).toMatch(/^Ty → |→ ty$/);
+    const debts = debtsIn(html);
+    expect(debts.length).toBeGreaterThan(0);
+    for (const debt of debts) expect(debt.split(">")).toContain("m-lukasz");
   });
 
   it("falls back to the group with the latest activity when nothing is remembered", () => {
@@ -182,6 +221,11 @@ describe("the bottom bar", () => {
   it("hides the plus where there is nothing to add", () => {
     expect(bar("#/g/b-narty/gry", false)).not.toContain("tab-add");
     expect(bar("#/g/b-narty", true)).toContain('aria-label="Dodaj wydatek"');
+  });
+
+  it("names the button on the crew tab and keeps a bare plus elsewhere", () => {
+    expect(bar("#/g/b-narty")).toContain('class="add-word">Wydatek<');
+    expect(bar("#/dzien")).not.toContain("add-word");
   });
 });
 

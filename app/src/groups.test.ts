@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { visibleTo } from "../../backend/src/model";
-import { attentionCount, attentionIn, CREW, groupSummaries, isMemberOf, leadGroup, managedOnly, nextMove, quickGroup, scopeSnapshot, standingIn } from "./groups";
+import { attentionCount, attentionIn, CREW, groupSummaries, isMemberOf, leadGroup, managedOnly, openMoves, quickGroup, scopeSnapshot, standingIn } from "./groups";
 import { counted, memberStats, pairTransfers } from "./ledger";
 import type { Basket, Comment, Expense, Member, Payment, Snapshot } from "./model";
 import { splitEqually } from "./money";
@@ -179,14 +179,14 @@ describe("the last group as a shortcut", () => {
     for (const group of bronia) for (const transfer of group.mine) expect([transfer.fromId, transfer.toId]).toContain("bronia");
     const narty = bronia.find(group => group.id === "narty")!;
     expect(narty.mine).toEqual([{ fromId: "mietek", toId: "bronia", amountCents: 3000, basketId: "narty" }]);
-    expect(nextMove(narty, "bronia")).toEqual({ transfer: narty.mine[0], pay: false });
+    expect(openMoves(narty)).toEqual(narty.mine);
   });
 
   it("offers no settle shortcut while a payment for that pair waits for confirmation", () => {
     const flat = bronia.find(group => group.id === "mieszkanie")!;
     expect(flat.mine[0]).toMatchObject({ fromId: "bronia", toId: "cezary" });
-    expect(nextMove(flat, "bronia")).toBeNull();
+    expect(openMoves(flat)).toEqual([]);
     const settled = groupSummaries(visibleTo({ ...full, payments: full.payments.filter(item => item.id !== "p2") }, "bronia"), "bronia", {}, seen).find(group => group.id === "mieszkanie")!;
-    expect(nextMove(settled, "bronia")).toMatchObject({ pay: true, transfer: { toId: "cezary", amountCents: 15000 } });
+    expect(openMoves(settled)).toMatchObject([{ fromId: "bronia", toId: "cezary", amountCents: 15000 }]);
   });
 });

@@ -1,85 +1,103 @@
-import { useCallback, useId, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import { Icon } from "../design/Icon";
 import { CREW_NAME } from "../groups";
-import { todayIso } from "../ledger";
-import { CATEGORIES, type Category, type Expense, type ExpenseDraft } from "../model";
-import { centsToInput, formatMoney, parseMoney, splitEqually } from "../money";
+import { daysBetween, todayIso } from "../ledger";
+import { DEFAULT_CATEGORY, type Expense, type ExpenseDraft, type Member } from "../model";
+import { centsToInput, formatMoney, parseMoney, pressKey } from "../money";
+import { sharesOf, shareRest, startSplit, switchMode, toggleMember, type Split } from "../split";
 import { useStore } from "../store";
 import { CommentThread, CompactReceipt, LogList, ReceiptView } from "../trust";
-import { Avatar, Keypad, MemberPicker, Segment, Sheet, useToast, useTypedKeys } from "../ui";
+import { Avatar, dayLabel, Keypad, Segment, Sheet, useToast, useTypedKeys } from "../ui";
 
-/** Wpis z klawiatury kwot: najwyżej dwa miejsca po przecinku i milion złotych. */
-export function pressKey(current: string, key: string): string {
-  if (key === "del") return current.slice(0, -1);
-  if (key === ",") return current.includes(",") ? current : `${current || "0"},`;
-  if (!/^\d$/.test(key)) return current;
-  const [whole = "", fraction] = current.split(",");
-  if (fraction !== undefined) return fraction.length >= 2 ? current : `${current}${key}`;
-  if (whole === "0") return key;
-  return whole.length >= 7 ? current : `${current}${key}`;
+const AMOUNT = "amount";
+
+export function dateWord(iso: string, today = todayIso()): string {
+  if (iso === today) return "Dziś";
+  if (iso < today && daysBetween(iso, today) === 1) return "Wczoraj";
+  return dayLabel(iso);
 }
 
-export function toggleMember(current: ReadonlySet<string>, id: string): Set<string> {
-  const next = new Set(current);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  return next;
-}
-
-export function ExpenseSheet({
-  expense,
-  basketId: initialBasket = null,
-  onClose,
-}: {
-  expense: Expense | null;
-  basketId?: string | null;
-  onClose: () => void;
-}) {
-  const { full, me, apply, groupId } = useStore();
-  const toast = useToast();
-  const formId = useId();
+export function ExpenseSheet({ expense, basketId: initialBasket = null, onClose }: { expense: Expense | null; basketId?: string | null; onClose: () => void }) {
+  const { full, me, groupId } = useStore();
   const basketId = expense ? expense.basketId : initialBasket ?? (groupId && groupId !== "all" ? groupId : null);
   const basket = full.baskets.find(item => item.id === basketId);
+  const groupName = basket?.name ?? CREW_NAME;
   const members = useMemo(() => (basket ? full.members.filter(member => basket.memberIds.includes(member.id)) : full.members), [basket, full.members]);
+  if (expense && expense.payerId !== me?.id) return <ExpenseView expense={expense} groupName={groupName} onClose={onClose} />;
+  return <ExpenseForm expense={expense} basketId={basketId} groupName={groupName} members={members} onClose={onClose} />;
+}
+
+function ExpenseForm({ expense, basketId, groupName, members, onClose }: { expense: Expense | null; basketId: string | null; groupName: string; members: Member[]; onClose: () => void }) {
+  const { me, apply } = useStore();
+  const toast = useToast();
+  const formId = useId();
+  const ids = useMemo(() => members.map(member => member.id), [members]);
   const [amount, setAmount] = useState(expense ? centsToInput(expense.amountCents) : "");
   const [title, setTitle] = useState(expense?.title ?? "");
-  const [category, setCategory] = useState<Category>(expense?.category ?? "food");
   const [date, setDate] = useState(expense?.date ?? todayIso());
-  const payerId = expense?.payerId ?? me?.id ?? "";
   const [receiptKey, setReceiptKey] = useState<string | null>(expense?.receiptKey ?? null);
-  const [mode, setMode] = useState<"equal" | "exact">(expense?.splitMode ?? "equal");
-  const [included, setIncluded] = useState<Set<string>>(() => new Set(expense ? expense.shares.map(share => share.memberId) : members.map(member => member.id)));
-  const [exact, setExact] = useState<Record<string, string>>(() =>
-    Object.fromEntries((expense?.splitMode === "exact" ? expense.shares : []).map(share => [share.memberId, centsToInput(share.amountCents)])),
-  );
+  const [uploading, setUploading] = useState(false);
+  const [split, setSplit] = useState<Split>(() => startSplit(expense, ids));
+  const [field, setField] = useState<string | null>(expense ? null : AMOUNT);
+  const [untouched, setUntouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const titleInput = useRef<HTMLInputElement>(null);
+  const receiptInput = useRef<HTMLInputElement>(null);
 
   const amountCents = parseMoney(amount) ?? 0;
-  const canEdit = !expense || expense.payerId === me?.id;
+  const shares = useMemo(() => sharesOf(split, amountCents, ids), [split, amountCents, ids]);
+  const rest = amountCents - shares.reduce((sum, share) => sum + share.amountCents, 0);
 
-  const press = useCallback((key: string) => setAmount(current => pressKey(current, key)), []);
+  const press = useCallback(
+    (key: string) => {
+      if (!field) return;
+      if (field === AMOUNT) setAmount(current => pressKey(current, key));
+      else setSplit(current => ({ ...current, exact: { ...current.exact, [field]: pressKey(untouched ? "" : current.exact[field] ?? "", key) } }));
+      setUntouched(false);
+    },
+    [field, untouched],
+  );
+  useTypedKeys(press, field !== null && !busy);
 
-  useTypedKeys(press, canEdit);
+  const edit = (next: string) => {
+    setField(next);
+    setUntouched(next !== AMOUNT);
+  };
 
-  const shares = useMemo(() => {
-    if (mode === "equal") return splitEqually(amountCents, members.filter(member => included.has(member.id)).map(member => member.id));
-    return members.map(member => ({ memberId: member.id, amountCents: parseMoney(exact[member.id] ?? "") ?? 0 })).filter(share => share.amountCents > 0);
-  }, [mode, amountCents, members, included, exact]);
-
-  const assigned = shares.reduce((sum, share) => sum + share.amountCents, 0);
-  const remaining = amountCents - assigned;
-  const invalidExact = mode === "exact" && members.some(member => (exact[member.id] ?? "") !== "" && parseMoney(exact[member.id]!) === null);
-  const missing = amountCents <= 0 ? "Wpisz kwotę" : !title.trim() ? "Napisz, za co" : shares.length === 0 ? "Zaznacz osoby" : remaining !== 0 || invalidExact ? "Udziały muszą dać całą kwotę" : !receiptKey ? "Dodaj zdjęcie paragonu" : null;
+  const next: { label: string; run?: () => void } | null =
+    amountCents <= 0
+      ? { label: "Wpisz kwotę", ...(field !== AMOUNT && { run: () => edit(AMOUNT) }) }
+      : !title.trim()
+        ? { label: "Napisz, za co", run: () => titleInput.current?.focus() }
+        : shares.length === 0
+          ? { label: "Zaznacz, kto się składa" }
+          : rest !== 0
+            ? { label: rest > 0 ? `Rozdziel jeszcze ${formatMoney(rest)}` : `Rozdzielone o ${formatMoney(rest)} za dużo` }
+            : uploading
+              ? { label: "Wgrywam zdjęcie…" }
+              : !receiptKey
+                ? { label: "Dodaj zdjęcie paragonu", run: () => receiptInput.current?.click() }
+                : null;
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (missing || !receiptKey) return;
+    if (next || busy || !receiptKey || !me) return;
     setBusy(true);
     setError(null);
-    const draft: ExpenseDraft = { title: title.trim(), amountCents, payerId, date, category, splitMode: mode, shares, receiptKey, basketId };
+    const draft: ExpenseDraft = {
+      title: title.trim(),
+      amountCents,
+      payerId: expense?.payerId ?? me.id,
+      date,
+      category: expense?.category ?? DEFAULT_CATEGORY,
+      splitMode: split.mode,
+      shares,
+      receiptKey,
+      basketId,
+    };
     try {
       const saved = expense ? await api.updateExpense(expense.id, draft) : await api.createExpense(draft);
       apply(current => ({ ...current, expenses: [...current.expenses.filter(item => item.id !== saved.id), saved] }));
@@ -105,143 +123,77 @@ export function ExpenseSheet({
     }
   }
 
-  const perHead = mode === "equal" && shares.length > 0 && amountCents > 0 ? shares[shares.length - 1]!.amountCents : null;
-  const payer = full.members.find(member => member.id === payerId);
-  const paidBy = payerId === me?.id ? "Płacisz ty" : `Płaci ${payer?.name ?? "ktoś spoza grupy"}`;
-  const splitNote =
-    mode === "equal"
-      ? perHead !== null
-        ? `po ${formatMoney(perHead)} na osobę`
-        : null
-      : remaining === 0
-        ? "wszystko rozdzielone"
-        : remaining > 0
-          ? `zostało ${formatMoney(remaining)}`
-          : `za dużo o ${formatMoney(remaining)}`;
-
   return (
     <Sheet
       onClose={onClose}
       title={expense ? "Wydatek" : "Nowy wydatek"}
       closeLabel="Anuluj"
-      aside={basket?.name ?? CREW_NAME}
+      aside={groupName}
       footer={
-        canEdit ? (
-          <button type="submit" form={formId} className="btn primary wide" disabled={Boolean(missing) || busy}>
-            {busy ? "Zapisuję…" : missing ?? (expense ? `Zapisz ${formatMoney(amountCents)}` : `Dodaj ${formatMoney(amountCents)}`)}
-          </button>
-        ) : undefined
+        <>
+          {field && <Keypad onPress={press} />}
+          {next ? (
+            <button type="button" key="next" className="btn wide" onClick={next.run} disabled={!next.run || busy}>
+              {next.label}
+            </button>
+          ) : (
+            <button type="submit" key="save" form={formId} className="btn primary wide" disabled={busy}>
+              {busy ? "Zapisuję…" : `${expense ? "Zapisz" : "Dodaj"} ${formatMoney(amountCents)}`}
+            </button>
+          )}
+        </>
       }
     >
       <form id={formId} onSubmit={save} className="expense-form">
-        <fieldset disabled={!canEdit || busy} className="stack">
-          <p className={`amount-display${amount ? "" : " is-zero"}${canEdit ? " editing" : ""}`} aria-live="polite" aria-label={`Kwota ${amount || "0"} zł`}>
+        <button type="button" className={`amount-display${amount ? "" : " is-zero"}${field === AMOUNT ? " editing" : ""}`} onClick={() => edit(AMOUNT)} aria-label={`Płacisz ${amount || "0"} zł. Zmień kwotę`}>
+          <small>Płacisz</small>
+          <span className="amount-line">
             <span className="num amount-value">{amount || "0"}</span>
             <span className="amount-cur">zł</span>
-          </p>
+          </span>
+        </button>
 
-          <input className="input title-input" value={title} onChange={event => setTitle(event.target.value)} placeholder="Za co?" maxLength={80} aria-label="Za co" />
+        <input
+          ref={titleInput}
+          className="input title-input"
+          value={title}
+          onChange={event => setTitle(event.target.value)}
+          onFocus={() => setField(null)}
+          placeholder="Za co?"
+          maxLength={80}
+          enterKeyHint="done"
+          autoComplete="off"
+          aria-label="Za co"
+        />
 
-          <div className="chips" role="radiogroup" aria-label="Kategoria">
-            {CATEGORIES.map(item => (
-              <button type="button" key={item.id} role="radio" aria-checked={category === item.id} className={category === item.id ? "chip on" : "chip"} onClick={() => setCategory(item.id)}>
-                <Icon name={item.icon} />
-                {item.label}
-              </button>
-            ))}
-          </div>
+        <div className="expense-meta">
+          <DateChip value={date} onChange={setDate} />
+          <CompactReceipt value={receiptKey} onChange={setReceiptKey} required inputRef={receiptInput} onBusy={setUploading} />
+        </div>
 
-          <div className="expense-meta">
-            <label className="date-chip">
-              <Icon name="calendar" />
-              <span className="visually-hidden">Kiedy</span>
-              <input type="date" value={date} onChange={event => setDate(event.target.value)} max={todayIso()} required />
-            </label>
-            {canEdit && <CompactReceipt value={receiptKey} onChange={setReceiptKey} required />}
-          </div>
-          {!canEdit && <ReceiptView receiptKey={receiptKey} label="Dowód zakupu" />}
+        <SplitEditor
+          split={split}
+          onChange={setSplit}
+          amountCents={amountCents}
+          rest={rest}
+          members={members}
+          meId={me?.id}
+          field={field}
+          untouched={untouched}
+          onEdit={edit}
+          onMode={mode => {
+            setSplit(current => switchMode(current, mode, amountCents, ids));
+            if (field !== AMOUNT) setField(null);
+          }}
+        />
 
-          <div className="split">
-            <div className="split-row">
-              <span className="split-label" id={`${formId}-split`}>
-                Dzielimy
-              </span>
-              <Segment
-                className="seg-small split-mode"
-                label="Sposób podziału"
-                value={mode}
-                onChange={setMode}
-                options={[
-                  ["equal", "Po równo"],
-                  ["exact", "Kwotami"],
-                ]}
-              />
-            </div>
-            {mode === "equal" ? (
-              <MemberPicker
-                members={members}
-                meId={me?.id}
-                selected={included}
-                multiple
-                labelledBy={`${formId}-split`}
-                onToggle={id => setIncluded(current => toggleMember(current, id))}
-              />
-            ) : (
-              <ul className="exact" aria-labelledby={`${formId}-split`}>
-                {members.map(member => (
-                  <li key={member.id}>
-                    <Avatar member={member} size={30} />
-                    <label htmlFor={`exact-${member.id}`}>{member.id === me?.id ? "Ty" : member.name}</label>
-                    <input
-                      id={`exact-${member.id}`}
-                      className="input num"
-                      inputMode="decimal"
-                      placeholder="0"
-                      value={exact[member.id] ?? ""}
-                      onChange={event => setExact(current => ({ ...current, [member.id]: event.target.value }))}
-                      aria-invalid={(exact[member.id] ?? "") !== "" && parseMoney(exact[member.id]!) === null}
-                    />
-                    <span>zł</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="split-note" aria-live="polite">
-              <span>
-                {paidBy}
-                {splitNote && ` · ${splitNote}`}
-              </span>
-              {mode === "exact" && remaining > 0 && (
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => {
-                    const empty = members.filter(member => !(parseMoney(exact[member.id] ?? "") ?? 0));
-                    if (!empty.length) return;
-                    const split = splitEqually(remaining, empty.map(member => member.id));
-                    setExact(current => ({ ...current, ...Object.fromEntries(split.map(share => [share.memberId, centsToInput(share.amountCents)])) }));
-                  }}
-                >
-                  resztę po równo
-                </button>
-              )}
-            </p>
-          </div>
-
-          {canEdit && (
-            <Keypad onPress={press} />
-          )}
-        </fieldset>
-
-        {!canEdit && <p className="hint">Zmienić go może tylko osoba, która zapłaciła.</p>}
         {error && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
 
-        {canEdit &&
-          expense &&
+        {expense &&
           (confirmDelete ? (
             <button type="button" className="btn danger wide" onClick={remove} disabled={busy}>
               Na pewno usuń
@@ -252,16 +204,189 @@ export function ExpenseSheet({
             </button>
           ))}
       </form>
-
-      {expense && <Disputes expense={expense} />}
-      {expense && <CommentThread subjectKind="expense" subjectId={expense.id} />}
-      {expense && (
-        <section className="sheet-section">
-          <h3>Historia zmian</h3>
-          <LogList subjectId={expense.id} />
-        </section>
-      )}
+      {expense && <Aftermath expense={expense} />}
     </Sheet>
+  );
+}
+
+function DateChip({ value, onChange }: { value: string; onChange: (date: string) => void }) {
+  return (
+    <label className="date-chip">
+      <Icon name="calendar" />
+      <span aria-hidden="true">{dateWord(value)}</span>
+      <input
+        type="date"
+        aria-label="Kiedy"
+        value={value}
+        max={todayIso()}
+        onChange={event => event.target.value && onChange(event.target.value)}
+        onClick={event => {
+          try {
+            event.currentTarget.showPicker();
+          } catch {
+            return;
+          }
+        }}
+      />
+    </label>
+  );
+}
+
+/** The only place that shows and sets the split: one row per person with what they pay. */
+function SplitEditor({
+  split,
+  onChange,
+  onMode,
+  amountCents,
+  rest,
+  members,
+  meId,
+  field,
+  untouched,
+  onEdit,
+}: {
+  split: Split;
+  onChange: (update: (split: Split) => Split) => void;
+  onMode: (mode: Split["mode"]) => void;
+  amountCents: number;
+  rest: number;
+  members: Member[];
+  meId: string | undefined;
+  field: string | null;
+  untouched: boolean;
+  onEdit: (memberId: string) => void;
+}) {
+  const ids = members.map(member => member.id);
+  const amounts = new Map(sharesOf(split, amountCents, ids).map(share => [share.memberId, share.amountCents]));
+  const active = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    active.current?.scrollIntoView({ block: "nearest" });
+  }, [field]);
+  const nameOf = (member: Member) => (member.id === meId ? "Ty" : member.name);
+  return (
+    <section className="split" aria-label="Podział">
+      <div className="split-head">
+        <h3>Podział</h3>
+        <Segment
+          className="seg-small"
+          label="Sposób podziału"
+          value={split.mode}
+          onChange={onMode}
+          options={[
+            ["equal", "Po równo"],
+            ["exact", "Kwotami"],
+          ]}
+        />
+      </div>
+      {split.mode === "exact" && amountCents > 0 && (
+        <p className={`split-rest${rest < 0 ? " neg" : rest === 0 ? " done" : ""}`} role="status">
+          {rest === 0 ? (
+            <span>
+              <Icon name="check" /> Suma się zgadza
+            </span>
+          ) : (
+            <span>
+              {rest > 0 ? "Zostało" : "Za dużo o"} <b className="num">{formatMoney(rest)}</b>
+            </span>
+          )}
+          {rest > 0 && (
+            <button type="button" className="link" onClick={() => onChange(current => shareRest(current, amountCents, ids))}>
+              Rozdziel po równo
+            </button>
+          )}
+        </p>
+      )}
+      <ul className="split-list">
+        {members.map(member => {
+          if (split.mode === "equal") {
+            const on = split.included.has(member.id);
+            return (
+              <li key={member.id}>
+                <button type="button" role="checkbox" aria-checked={on} data-pick={member.id} className={`split-person${on ? " on" : ""}`} onClick={() => onChange(current => toggleMember(current, member.id))}>
+                  <i className="split-check">{on && <Icon name="check" />}</i>
+                  <Avatar member={member} size={32} />
+                  <b>{nameOf(member)}</b>
+                  {on ? <span className={`num${amountCents === 0 ? " muted" : ""}`}>{formatMoney(amounts.get(member.id) ?? 0)}</span> : <span className="muted">bez udziału</span>}
+                </button>
+              </li>
+            );
+          }
+          const typed = split.exact[member.id] ?? "";
+          const editing = field === member.id;
+          return (
+            <li key={member.id}>
+              <button
+                type="button"
+                ref={editing ? active : undefined}
+                data-amount={member.id}
+                className={`split-person${typed ? " on" : ""}${editing ? " editing" : ""}${editing && untouched && typed ? " selected" : ""}`}
+                aria-pressed={editing}
+                aria-label={`${nameOf(member)}: ${typed || "0"} zł. Zmień`}
+                onClick={() => onEdit(member.id)}
+              >
+                <Avatar member={member} size={32} />
+                <b>{nameOf(member)}</b>
+                <span className="split-amount num">
+                  <span>{typed || "0"}</span> zł
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function ExpenseView({ expense, groupName, onClose }: { expense: Expense; groupName: string; onClose: () => void }) {
+  const { me, memberById } = useStore();
+  const payer = memberById.get(expense.payerId);
+  const shares = expense.shares.filter(share => share.amountCents > 0).sort((a, b) => Number(b.memberId === me?.id) - Number(a.memberId === me?.id));
+  return (
+    <Sheet onClose={onClose} title="Wydatek" aside={groupName}>
+      <div className="expense-form">
+        <div className="amount-display">
+          <small>Płaci {payer?.name ?? "ktoś spoza grupy"}</small>
+          <span className="amount-line">
+            <span className="num amount-value">{centsToInput(expense.amountCents)}</span>
+            <span className="amount-cur">zł</span>
+          </span>
+          <b className="expense-title">{expense.title}</b>
+          <small>{dateWord(expense.date)}</small>
+        </div>
+        <section className="split" aria-label="Podział">
+          <div className="split-head">
+            <h3>Podział</h3>
+            <span className="muted">{expense.splitMode === "equal" ? "po równo" : "kwotami"}</span>
+          </div>
+          <ul className="split-list">
+            {shares.map(share => (
+              <li key={share.memberId} className={`split-person on${share.memberId === me?.id ? " is-me" : ""}`}>
+                <Avatar member={memberById.get(share.memberId)} size={32} />
+                <b>{share.memberId === me?.id ? "Ty" : memberById.get(share.memberId)?.name ?? "ktoś"}</b>
+                <span className="num">{formatMoney(share.amountCents)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <ReceiptView receiptKey={expense.receiptKey} label="Paragon" />
+        <p className="hint">Zmienić ten wydatek może tylko osoba, która zapłaciła.</p>
+      </div>
+      <Aftermath expense={expense} />
+    </Sheet>
+  );
+}
+
+function Aftermath({ expense }: { expense: Expense }) {
+  return (
+    <>
+      <Disputes expense={expense} />
+      <CommentThread subjectKind="expense" subjectId={expense.id} />
+      <section className="sheet-section">
+        <h3>Historia zmian</h3>
+        <LogList subjectId={expense.id} />
+      </section>
+    </>
   );
 }
 

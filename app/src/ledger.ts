@@ -1,4 +1,4 @@
-import type { Category, Expense, Payment, Snapshot } from "./model";
+import type { Expense, Payment, Snapshot } from "./model";
 
 /** basketId: grupa, w której ten dług powstał i w której trzeba go spłacić (null: cała ekipa) */
 export type Transfer = { fromId: string; toId: string; amountCents: number; basketId: string | null };
@@ -22,7 +22,6 @@ export type MemberStats = {
   maxDebtDate: string | null;
   repaidEpisodes: number;
   avgDaysToRepay: number | null;
-  topCategory: Category | null;
 };
 
 type Event = { date: string; createdAt: string; deltas: Map<string, number> };
@@ -156,12 +155,10 @@ export function memberStats(snapshot: Snapshot, today = todayIso()): Map<string,
   const running = new Map<string, number>();
   const episodeStart = new Map<string, string>();
   const repayDays = new Map<string, number[]>();
-  const categoryTotals = new Map<string, Map<Category, number>>();
 
   for (const member of snapshot.members) {
     running.set(member.id, 0);
     repayDays.set(member.id, []);
-    categoryTotals.set(member.id, new Map());
     stats.set(member.id, {
       memberId: member.id,
       balanceCents: 0,
@@ -178,7 +175,6 @@ export function memberStats(snapshot: Snapshot, today = todayIso()): Map<string,
       maxDebtDate: null,
       repaidEpisodes: 0,
       avgDaysToRepay: null,
-      topCategory: null,
     });
   }
 
@@ -192,8 +188,6 @@ export function memberStats(snapshot: Snapshot, today = todayIso()): Map<string,
       const member = stats.get(share.memberId);
       if (!member) continue;
       member.shareCents += share.amountCents;
-      const totals = categoryTotals.get(share.memberId)!;
-      totals.set(expense.category, (totals.get(expense.category) ?? 0) + share.amountCents);
     }
   }
 
@@ -245,8 +239,6 @@ export function memberStats(snapshot: Snapshot, today = todayIso()): Map<string,
     const repaid = repayDays.get(member.memberId)!;
     member.repaidEpisodes = repaid.length;
     member.avgDaysToRepay = repaid.length ? Math.round(repaid.reduce((sum, days) => sum + days, 0) / repaid.length) : null;
-    const totals = [...categoryTotals.get(member.memberId)!].sort((a, b) => b[1] - a[1]);
-    member.topCategory = totals[0]?.[0] ?? null;
   }
 
   return stats;

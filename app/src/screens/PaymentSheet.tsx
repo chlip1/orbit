@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useId, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api";
+import { Icon } from "../design/Icon";
 import { todayIso, type Transfer } from "../ledger";
 import type { Payment } from "../model";
-import { centsToInput, formatMoney, parseMoney } from "../money";
+import { centsToInput, formatMoney, parseMoney, pressKey } from "../money";
 import { useStore } from "../store";
 import { CommentThread, CompactReceipt, LogList, ReceiptField, ReceiptView } from "../trust";
-import { Avatar, dayLabel, MemberPicker, Sheet } from "../ui";
+import { Avatar, dayLabel, Keypad, MemberPicker, Sheet, useToast, useTypedKeys } from "../ui";
 
 export function PaymentSheet({ payment, basketId = null, onClose }: { payment: Payment | null; basketId?: string | null; onClose: () => void }) {
   if (payment) return <PaymentView payment={payment} onClose={onClose} />;
@@ -223,20 +224,40 @@ function PaymentForm({ basketId: initialBasket, onClose }: { basketId: string | 
  */
 export function SettleSheet({ transfer, onClose }: { transfer: Transfer; onClose: () => void }) {
   const { me, memberById, apply } = useStore();
+  const toast = useToast();
+  const formId = useId();
   const [amount, setAmount] = useState(centsToInput(transfer.amountCents));
+  const [typing, setTyping] = useState(false);
+  const [untouched, setUntouched] = useState(true);
   const [proofKey, setProofKey] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const iPay = me?.id === transfer.fromId;
-  const from = memberById.get(transfer.fromId);
-  const to = memberById.get(transfer.toId);
+  const other = memberById.get(iPay ? transfer.toId : transfer.fromId);
   const amountCents = parseMoney(amount) ?? 0;
+  const half = Math.round(transfer.amountCents / 2);
   const tooMuch = amountCents > transfer.amountCents;
-  const ready = amountCents > 0 && !tooMuch;
+  const ready = amountCents > 0 && !tooMuch && !uploading;
+
+  const press = useCallback(
+    (key: string) => {
+      setAmount(current => pressKey(untouched ? "" : current, key));
+      setUntouched(false);
+    },
+    [untouched],
+  );
+  useTypedKeys(press, typing && !busy);
+
+  const pick = (cents: number) => {
+    setAmount(centsToInput(cents));
+    setUntouched(true);
+    setTyping(false);
+  };
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!ready) return;
+    if (!ready || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -249,6 +270,7 @@ export function SettleSheet({ transfer, onClose }: { transfer: Transfer; onClose
         basketId: transfer.basketId,
       });
       apply(current => ({ ...current, payments: [...current.payments, saved] }));
+      toast(iPay ? "Wysłane do potwierdzenia." : "Odbiór zapisany.");
       onClose();
     } catch (cause) {
       setError(errorMessage(cause));
@@ -257,39 +279,62 @@ export function SettleSheet({ transfer, onClose }: { transfer: Transfer; onClose
   }
 
   return (
-    <Sheet onClose={onClose} title={iPay ? `Spłata dla: ${to?.name}` : `Odbiór od: ${from?.name}`}>
-      <form className="stack" onSubmit={save}>
-        <p className="settle-debt">
-          {iPay ? "Wisisz" : `${from?.name} wisi ci`} <strong>{formatMoney(transfer.amountCents)}</strong>
+    <Sheet
+      onClose={onClose}
+      title={iPay ? "Oddajesz" : "Dostajesz zwrot"}
+      closeLabel="Anuluj"
+      footer={
+        <>
+          {typing && <Keypad onPress={press} />}
+          <button type="submit" form={formId} className="btn primary wide" disabled={!ready || busy}>
+            {busy ? "Zapisuję…" : uploading ? "Wgrywam zdjęcie…" : tooMuch ? `Dług to ${formatMoney(transfer.amountCents)}` : amountCents === 0 ? "Wpisz kwotę" : iPay ? `Oddaję ${formatMoney(amountCents)}` : `Potwierdzam ${formatMoney(amountCents)}`}
+          </button>
+        </>
+      }
+    >
+      <form id={formId} className="settle-form" onSubmit={save}>
+        <p className="settle-who">
+          <Avatar member={memberById.get(transfer.fromId)} size={52} />
+          <Icon name="arrow" />
+          <Avatar member={memberById.get(transfer.toId)} size={52} />
         </p>
-        <label className="amount-field">
-          <span className="visually-hidden">Kwota spłaty</span>
-          <input inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} aria-invalid={tooMuch || (amount !== "" && parseMoney(amount) === null)} />
-          <span className="amount-currency">zł</span>
-        </label>
-        <div className="chips">
-          <button type="button" className={amountCents === transfer.amountCents ? "chip on" : "chip"} onClick={() => setAmount(centsToInput(transfer.amountCents))}>
+        <button
+          type="button"
+          className={`amount-display${amount ? "" : " is-zero"}${typing ? " editing" : ""}${typing && untouched ? " selected" : ""}`}
+          onClick={() => {
+            setTyping(true);
+            setUntouched(true);
+          }}
+          aria-label={`Kwota ${amount || "0"} zł. Zmień`}
+        >
+          <small>{iPay ? `Dla: ${other?.name ?? "ktoś"}` : `Od: ${other?.name ?? "ktoś"}`}</small>
+          <span className="amount-line">
+            <span className="num amount-value">{amount || "0"}</span>
+            <span className="amount-cur">zł</span>
+          </span>
+        </button>
+        <div className="settle-parts">
+          <button type="button" className={!typing && amountCents === transfer.amountCents ? "chip on" : "chip"} onClick={() => pick(transfer.amountCents)}>
             Całość
           </button>
-          <button type="button" className={amountCents === Math.round(transfer.amountCents / 2) ? "chip on" : "chip"} onClick={() => setAmount(centsToInput(Math.round(transfer.amountCents / 2)))}>
+          <button type="button" className={!typing && amountCents === half ? "chip on" : "chip"} onClick={() => pick(half)}>
             Połowa
           </button>
+          <button type="button" className={typing || (amountCents !== transfer.amountCents && amountCents !== half) ? "chip on" : "chip"} onClick={() => setTyping(true)}>
+            Inna kwota
+          </button>
         </div>
-        {tooMuch && <p className="form-error">To więcej niż dług ({formatMoney(transfer.amountCents)}).</p>}
-        {iPay && <CompactReceipt value={proofKey} onChange={setProofKey} required={false} />}
-        <p className="hint">
-          {iPay ? `Spłata zacznie się liczyć, gdy ${to?.name} potwierdzi odbiór.` : "Potwierdzasz, że pieniądze dotarły, więc spłata liczy się od razu."}
-        </p>
+        {iPay && (
+          <div className="expense-meta">
+            <CompactReceipt value={proofKey} onChange={setProofKey} required={false} onBusy={setUploading} label="zrzut przelewu" />
+          </div>
+        )}
+        <p className="hint settle-hint">{iPay ? `Dług zniknie, gdy ${other?.name ?? "druga osoba"} potwierdzi odbiór.` : "Potwierdzasz, że pieniądze dotarły, więc dług zmaleje od razu."}</p>
         {error && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
-        <div className="actions">
-          <button className="btn primary" disabled={!ready || busy}>
-            {busy ? "Zapisuję…" : iPay ? `Oddaję ${formatMoney(amountCents)}` : `Potwierdzam odbiór ${formatMoney(amountCents)}`}
-          </button>
-        </div>
       </form>
     </Sheet>
   );

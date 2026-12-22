@@ -19,7 +19,8 @@ import { GroupScreen } from "@/screens/Board";
 import { ExpenseSheet } from "@/screens/ExpenseSheet";
 import { GroupGames } from "@/screens/Games";
 import { GroupPicker, GroupSheet, GroupsScreen } from "@/screens/Groups";
-import { EditContext, History } from "@/screens/History";
+import { EditContext } from "@/screens/EditContext";
+import { History } from "@/screens/History";
 import { PaymentSheet, SettleSheet } from "@/screens/PaymentSheet";
 import { People, Profile } from "@/screens/People";
 import { YouScreen } from "@/screens/You";
@@ -128,7 +129,6 @@ export function Shell() {
   const edit = useMemo(
     () => ({
       editExpense: (expense: Expense) => setOverlay({ kind: "expense", expense, basketId: expense.basketId }),
-      newExpense: (basketId: string | null) => setOverlay({ kind: "expense", expense: null, basketId }),
       openPayment: (payment: Payment) => setOverlay({ kind: "payment", payment, basketId: payment.basketId }),
       editBasket: (basket: Basket | null) => setOverlay({ kind: "basket", basket }),
       settle: (transfer: Transfer) => setOverlay({ kind: "settle", transfer }),
@@ -289,7 +289,7 @@ function ScopedRoute({ route, groups, onAdd }: { route: Route; groups: GroupSumm
     return <Blackjack scope={groupId} onBack={hub} />;
   }
   const board = { tab: "crew", view: "board", group: groupId } as const;
-  if (route.view === "history") return <History groups={groups} />;
+  if (route.view === "history") return <History />;
   if (route.view === "people") return <People groups={groups} onOpenProfile={id => go(`#/g/${groupId}/ekipa/${id}`)} />;
   if (route.view === "member") return <Profile key={route.member} memberId={route.member} onBack={() => window.history.back()} />;
   if (route.view === "trip") return <Trip basketId={groupId} onBack={back(board)} />;

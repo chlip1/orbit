@@ -21,7 +21,7 @@ export function CrewSkeleton({ title }: { title?: string }) {
         {title ? <h1>{title}</h1> : <i className="sk w50 sk-title" />}
         <i className="sk w30" />
       </header>
-      <section className="hero hero-skeleton">
+      <section className="balance balance-skeleton">
         <i className="sk w30" />
         <i className="sk w60 sk-tall" />
         <i className="sk w80" />

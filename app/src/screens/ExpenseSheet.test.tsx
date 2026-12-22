@@ -2,20 +2,25 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { visibleTo } from "../../../backend/src/model";
 import { ME, snapshot } from "../../harness/fixtures";
+import type { Expense } from "../model";
 import { makeStore, StoreContext } from "../store";
-import { ExpenseSheet, toggleMember } from "./ExpenseSheet";
+import { dateWord, ExpenseSheet } from "./ExpenseSheet";
 
 const noop = () => undefined;
 const NARTY = ["m-lukasz", "m-ela", "m-jarema", "m-mietek"];
+const CATEGORY_LABELS = ["Kategoria", "Jedzenie", "Picie", "Dojazd", "Nocleg<", "Bilety<", "Inne"];
 
-function render(): string {
+function render(expense: Expense | null = null): string {
   const store = makeStore(visibleTo(snapshot, ME, false), ME, { status: "ready", offline: false, admin: false, reload: async () => undefined, apply: noop, signOut: noop });
   return renderToStaticMarkup(
     <StoreContext.Provider value={store}>
-      <ExpenseSheet expense={null} basketId="b-narty" onClose={noop} />
+      <ExpenseSheet expense={expense} basketId="b-narty" onClose={noop} />
     </StoreContext.Provider>,
   );
 }
+
+const saved = (id: string) => snapshot.expenses.find(expense => expense.id === id)!;
+const splits = (html: string) => html.match(/aria-label="Podział"/g) ?? [];
 
 describe("the new expense sheet", () => {
   it("offers every member of the group in the split, all chosen at first", () => {
@@ -24,29 +29,48 @@ describe("the new expense sheet", () => {
     expect(html.match(/data-pick=/g)).toHaveLength(NARTY.length);
   });
 
+  it("shows the split in one place only, with no second summary of who pays how much", () => {
+    const html = render();
+    expect(splits(html)).toHaveLength(1);
+    expect(html).not.toContain("na osobę");
+    expect(html).not.toContain("split-note");
+  });
+
+  it("asks for no category", () => {
+    const html = render();
+    for (const label of CATEGORY_LABELS) expect(html).not.toContain(label);
+  });
+
   it("has no payer field: the person adding the expense pays", () => {
     const html = render();
-    expect(html).toContain("Płacisz ty");
-    expect(html).not.toContain(">Płaci<");
-    expect(html).not.toContain("Wybierz, kto się składa");
+    expect(html).toContain("<small>Płacisz</small>");
     expect(html).not.toContain("np.");
   });
+});
 
-  it("toggles every person in the split off and back on", () => {
-    let chosen: Set<string> = new Set(NARTY);
-    for (const id of NARTY) {
-      chosen = toggleMember(chosen, id);
-      expect(chosen.has(id)).toBe(false);
-      expect(chosen.size).toBe(NARTY.length - 1);
-      chosen = toggleMember(chosen, id);
-      expect(chosen.has(id)).toBe(true);
-    }
-    expect([...chosen].sort()).toEqual([...NARTY].sort());
+describe("a saved expense", () => {
+  it("opens for the payer as a form with the same single split", () => {
+    const html = render(saved("e-kawa"));
+    expect(html).toContain("Zapisz 84,50 zł");
+    expect(html).toContain("Usuń wydatek");
+    expect(splits(html)).toHaveLength(1);
   });
 
-  it("does not change the set it was given", () => {
-    const start = new Set(NARTY);
-    toggleMember(start, "m-ela");
-    expect(start.size).toBe(NARTY.length);
+  it("opens for the others as a read-only card with everyone's part", () => {
+    const html = render(saved("e-pizza"));
+    expect(html).toContain("Płaci Mietek");
+    expect(html.match(/80,00 zł/g)).toHaveLength(NARTY.length);
+    expect(splits(html)).toHaveLength(1);
+    expect(html).not.toContain("Usuń wydatek");
+    expect(html).not.toContain("keypad");
+    expect(html).toContain("Kwestionuję ten wydatek");
+  });
+});
+
+describe("the date on the sheet", () => {
+  it("is a word for today and yesterday, a day and month before that", () => {
+    expect(dateWord("2026-12-22", "2026-12-22")).toBe("Dziś");
+    expect(dateWord("2026-12-21", "2026-12-22")).toBe("Wczoraj");
+    expect(dateWord("2026-12-19", "2026-12-22")).toBe("19 gru");
   });
 });

@@ -1,13 +1,13 @@
 import { useContext } from "react";
 import { Icon } from "../design/Icon";
 import { debtorRanking, standing, type MemberStats } from "../ledger";
-import { categoryOf } from "../model";
 import { formatMoney } from "../money";
 import { useStore } from "../store";
 import type { GroupSummary } from "../groups";
 import { Amount, Avatar, BackLink, dayLabel, daysWord, peopleWord, SectionHead } from "../ui";
 import { GroupHeader } from "./GroupHeader";
-import { ActivityList, EditContext } from "./History";
+import { EditContext } from "./EditContext";
+import { ActivityList } from "./History";
 
 function verdict(stats: MemberStats): string {
   if (stats.owesCents > 0 && stats.daysInDebt >= 30) return "Wisi ponad miesiąc. Czas ściągnąć.";
@@ -117,10 +117,6 @@ export function Profile({ memberId, onBack }: { memberId: string; onBack: () => 
         <div>
           <dt>Dostał(a) zwrotów</dt>
           <dd>{formatMoney(row.receivedCents)}</dd>
-        </div>
-        <div>
-          <dt>Najwięcej wydaje na</dt>
-          <dd>{row.topCategory ? categoryOf(row.topCategory).label : "brak danych"}</dd>
         </div>
       </dl>
 
