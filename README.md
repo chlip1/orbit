@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/chlip1/orbit/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/chlip1/orbit/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
-  <a href="docs/releasing.md"><img alt="Version" src="https://img.shields.io/badge/version-2.0.0-FFB547" /></a> <!-- x-release-please-version -->
+  <a href="docs/releasing.md"><img alt="Version" src="https://img.shields.io/badge/version-1.1.0" /></a> <!-- x-release-please-version -->
   <img alt="Installable web app" src="https://img.shields.io/badge/PWA-phone%20first-0B0D13" />
   <img alt="React 19 and Vite" src="https://img.shields.io/badge/React%2019-Vite-61DAFB?logo=react&logoColor=white" />
   <img alt="AWS Lambda on Node 22" src="https://img.shields.io/badge/AWS%20Lambda-Node%2022-FF9900?logo=awslambda&logoColor=white" />
