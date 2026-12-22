@@ -13,7 +13,7 @@
     "icons": "tsx tools/icons.ts"
   },
   "dependencies": {
-    "marked": "^16.0.0",
+    "marked": "^18.4.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
