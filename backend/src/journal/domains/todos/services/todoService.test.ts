@@ -100,6 +100,50 @@ describe("closing a todo", () => {
   });
 });
 
+describe("reopening a todo", () => {
+  const recurring = () => serviceWith([todo({ repeat: "weekly", plannedFor: "2026-08-20" })]);
+
+  it("takes back the follow-up that closing it created", async () => {
+    const { service } = recurring();
+
+    await service.patch("t1", { done: true });
+    expect((await service.list()).todos).toHaveLength(2);
+    await service.patch("t1", { done: false });
+
+    expect((await service.list()).todos).toMatchObject([{ id: "t1", done: false }]);
+  });
+
+  it("creates the follow-up again when the task is closed again", async () => {
+    const { service } = recurring();
+
+    await service.patch("t1", { done: true });
+    await service.patch("t1", { done: false });
+    await service.patch("t1", { done: true });
+
+    expect((await service.list()).todos.filter(item => !item.done)).toMatchObject([{ plannedFor: "2026-08-27" }]);
+  });
+
+  it("keeps a follow-up that was changed or closed in the meantime", async () => {
+    const edited = recurring();
+    await edited.service.patch("t1", { done: true });
+    await edited.service.patch(edited.repository.created[0]!.id, { text: "Water the garden" });
+    await edited.service.patch("t1", { done: false });
+    expect((await edited.service.list()).todos).toHaveLength(2);
+
+    const closed = recurring();
+    await closed.service.patch("t1", { done: true });
+    await closed.service.patch(closed.repository.created[0]!.id, { done: true });
+    await closed.service.patch("t1", { done: false });
+    await closed.service.patch("t1", { done: true });
+    expect((await closed.service.list()).todos.filter(item => item.plannedFor === "2026-08-27")).toHaveLength(1);
+  });
+
+  it("answers 404 for a task that is not there", async () => {
+    const { service } = serviceWith([]);
+    await expect(service.patch("t1", { done: false })).rejects.toThrow("Todo not found.");
+  });
+});
+
 describe("patching a todo", () => {
   it("removes the plan when plannedFor is cleared", async () => {
     const { repository, service } = serviceWith([todo({ plannedFor: "2026-08-20" })]);
