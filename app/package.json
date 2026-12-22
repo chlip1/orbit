@@ -10,6 +10,7 @@
     "test": "vitest run",
     "harness": "vite build --config vite.harness.config.ts",
     "shots": "tsx tools/shots.ts",
+    "flows": "tsx tools/flows.ts",
     "icons": "tsx tools/icons.ts"
   },
   "dependencies": {
