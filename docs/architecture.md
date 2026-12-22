@@ -85,8 +85,8 @@ One app in `app/` (React 19, Vite, plain CSS), one router, one session, one serv
 | `#/dzien/zadania`, `#/dzien/nawyki`, `#/dzien/notatki`                                   | All to-dos, habits with their history, notes                     |
 | `#/dzien/notatki/<id>`, `/nowa`, `/nowa/<date>`                                          | One note on the full screen, a new note                          |
 | `#/ekipa`                                                                                | List of my groups with my balance in each and new activity       |
-| `#/g/<group>` (`all` = whole crew)                                                       | Group: balance, who owes whom, expenses                          |
-| `#/g/<group>/historia`, `/ekipa`, `/ekipa/<member>`, `/plan`                             | History and change log, members, a member's card, trip plan      |
+| `#/g/<group>` (`all` = whole crew)                                                       | Group: who owes whom, settling up, every expense and payment     |
+| `#/g/<group>/historia`, `/ekipa`, `/ekipa/<member>`, `/plan`                             | Change log, members, a member's card, trip plan                  |
 | `#/gry`, `#/g/<group>/gry`, `/losowanie`, `/kasyno`, `/rakieta`, `/blackjack`, `/wyscig` | Games, always inside one group                                   |
 | `#/ty`, `#/ty/statystyki`, `#/ty/treningi`, `#/ty/admin`                                 | Ty, statistics, workouts (Cognito group `workouts`), admin panel |
 
