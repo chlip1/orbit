@@ -1,0 +1,20 @@
+node_modules/
+dist/
+dist-*/
+backend/migration-runs/
+infra/.terraform/
+package-lock.json
+CHANGELOG.md
+*.html
+*.svg
+*.tf
+*.hcl
+
+# Shipped byte for byte: any change to sw.js makes every installed app reinstall its service worker.
+app/public/
+
+# Formatted after feat/orbit-polish lands, so its rebase stays clean (docs/releasing.md).
+app/src/
+app/harness/
+app/tools/
+design/

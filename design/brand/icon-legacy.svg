@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="46%" r="60%">
+      <stop offset="0" stop-color="#2a2110"/>
+      <stop offset="0.55" stop-color="#14140f"/>
+      <stop offset="1" stop-color="#0d0f12"/>
+    </radialGradient>
+    <radialGradient id="planet" cx="38%" cy="32%" r="78%">
+      <stop offset="0" stop-color="#ffd877"/>
+      <stop offset="0.45" stop-color="#ffb020"/>
+      <stop offset="1" stop-color="#d9770a"/>
+    </radialGradient>
+    <clipPath id="front">
+      <rect x="-300" y="0" width="600" height="300"/>
+    </clipPath>
+  </defs>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <g transform="translate(256 262) rotate(-22)">
+    <ellipse rx="196" ry="58" fill="none" stroke="#c9c7bf" stroke-width="22"/>
+  </g>
+  <circle cx="256" cy="262" r="112" fill="url(#planet)"/>
+  <path d="M190 212a92 92 0 0 1 58-38" fill="none" stroke="#fff3cf" stroke-opacity="0.7" stroke-width="14" stroke-linecap="round"/>
+  <g transform="translate(256 262) rotate(-22)">
+    <ellipse rx="196" ry="58" fill="none" stroke="#f5f5f2" stroke-width="22" clip-path="url(#front)"/>
+    <circle cx="-120" cy="46" r="24" fill="#ffb020" stroke="#0d0f12" stroke-width="8"/>
+  </g>
+</svg>

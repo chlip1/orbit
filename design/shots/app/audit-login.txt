@@ -1,0 +1,9 @@
+## login
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## login-nowe-haslo
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0

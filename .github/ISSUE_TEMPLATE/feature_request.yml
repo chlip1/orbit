@@ -1,0 +1,41 @@
+name: Feature request
+description: Something Orbit should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Describe the problem first: a good problem statement often has a simpler answer than the
+        first solution that comes to mind.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or gets in the way
+      description: The situation, and why it matters to you or the crew.
+      placeholder: After a trip I can't tell at a glance who still owes me money in which group.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like instead
+      description: How it would look on a phone at 390 × 844, and what changes for the other people in the group.
+    validations:
+      required: true
+  - type: dropdown
+    id: privacy
+    attributes:
+      label: Whose data does it touch
+      description: Journals are private to their owner and groups to their members (README, „Grupy i długi”).
+      options:
+        - Only my own journal
+        - One group's expenses or payments
+        - The whole crew
+        - Accounts or admin
+        - I don't know
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried or considered

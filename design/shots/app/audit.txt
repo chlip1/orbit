@@ -1,0 +1,409 @@
+## login
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## login-nowe-haslo
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-plan
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-notatki
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-zadania
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-nawyki
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-dodaj
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-pusty
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-pusty-iphone
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-pusty-320
+viewport=320 scrollWidth=320
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-pusty-dodaj
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-pusty-zadania
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-pusty-nawyki
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-pusty-notatki
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-pusty-plan
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-wczoraj
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-jutro
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-poludnie
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-wieczor
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-co-dodac
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-co-dodac-popraw
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-co-dodac-nawyk
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dzien-przewiniecie
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ekipa-grupy
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ekipa-wybor-grupy
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ekipa-szybki-wydatek
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ekipa-pierwszy-raz
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-przewiniecie
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-przelacz
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-iphone
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-iphone-przewiniecie
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-krotka-nazwa
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-dluga-nazwa
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-najdluzsza-nazwa
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-najdluzsza-nazwa-320
+viewport=320 scrollWidth=320
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-jedno-slowo-320
+viewport=320 scrollWidth=320
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-czeka
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-pusta
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## grupa-obca
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dodaj-wydatek
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dodaj-wydatek-pusty
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dodaj-wydatek-podzial
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dodaj-wydatek-podzial-320
+viewport=320 scrollWidth=320
+OVERFLOW 0
+SMALL TARGETS 0
+
+## dodaj-wydatek-kwotami
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## wydatek-szczegoly
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## historia
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## czlonkowie
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ekipa-bez-grup
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ekipa-tylko-dziennik
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ekipa-admin
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ty
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ty-admin
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ty-admin-reset
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## statystyki
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## treningi
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gry
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gry-ranking
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gry-pierwszy-raz
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gry-stary-adres
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gry-admin
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## zetony-arkusz
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## zetony-pusty
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## zetony-odejmij-za-duzo
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## zetony-cofnij
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## zetony-wszyscy
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## zetony-wszyscy-postep
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## zetony-wszyscy-blad
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gra-kolo
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gra-ruletka
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gra-rakieta
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gra-blackjack
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## gra-wyscig
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ladowanie
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ladowanie-dzien
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## ladowanie-ekipa
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## offline
+viewport=390 scrollWidth=390
+OVERFLOW 0
+SMALL TARGETS 0
+
+## desktop-dzien
+viewport=1280 scrollWidth=1280
+OVERFLOW 0
+SMALL TARGETS 0
+
+## desktop-grupa
+viewport=1280 scrollWidth=1280
+OVERFLOW 0
+SMALL TARGETS 0
+
+## desktop-ekipa
+viewport=1280 scrollWidth=1280
+OVERFLOW 0
+SMALL TARGETS 0
+
+## desktop-gry
+viewport=1280 scrollWidth=1280
+OVERFLOW 0
+SMALL TARGETS 0

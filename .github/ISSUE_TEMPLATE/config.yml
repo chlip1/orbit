@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/chlip1/orbit/blob/main/SECURITY.md
+    about: "Never in an issue: the security policy says how to report privately."
+  - name: Read the documentation
+    url: https://github.com/chlip1/orbit/blob/main/docs/README.md
+    about: Architecture, the API contract, deployment, the journal and the migration.
