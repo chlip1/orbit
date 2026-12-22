@@ -972,7 +972,7 @@
   margin-top: 10px;
 }
 
-.sheet-dock .btn:not(.primary):not(:disabled) {
+.sheet-dock .btn:not(.primary):not(.danger):not(:disabled) {
   background: color-mix(in srgb, var(--accent) 18%, var(--bg-3));
 }
 
