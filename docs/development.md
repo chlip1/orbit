@@ -35,6 +35,7 @@ Run from the root.
 | `npm run smoke`                         | the built Lambda against an in-memory table, without AWS                                          |
 | `npm run harness`                       | the app against a mocked API in `app/dist-harness/`                                               |
 | `npm run shots`                         | the harness, then every screen at 390 × 844 and on desktop, both themes, into `design/shots/app/` |
+| `npm run flows`                         | the harness, then the journal's flows clicked through on a phone-sized screen                     |
 | `npm run commitlint`                    | the messages of your commits since `origin/main`                                                  |
 | `npm run env`                           | `.env.local` from the OpenTofu outputs (reads the local state, writes nothing to AWS)             |
 | `npm run add-user -- …`                 | a Cognito account and its crew profile ([deploy](deploy.md#accounts))                             |
@@ -62,6 +63,7 @@ npx vite preview app --outDir dist-harness
 | `app.html?mode=empty`            | an account with no data          |
 | `app.html?mode=loading`          | the loading state                |
 | `app.html?intro=1`               | the intro                        |
+| `app.html?savefail=1#/dzien`     | journal writes that fail         |
 | `app.html?admin=1#/ty/admin`     | the admin panel                  |
 
 Against the real stack, `npm run env` writes `.env.local` from the OpenTofu outputs and `npm run dev -w @orbit/app`
@@ -108,6 +110,7 @@ other. How to change the contract: [API contract](api.md#changing-the-contract).
 | `app/src/**/*.test.ts(x)`               | routes, groups and their privacy in the UI, balances, the keypad, contrast of the tokens           |
 | `npm run smoke`                         | the built bundle answers health, 401, 404, validation and the workout gate                         |
 | `npm run shots`                         | every screen renders without errors; `design/shots/app/audit.txt` lists overflow and small targets |
+| `npm run flows`                         | adding, ticking, editing, deleting and undoing habits, tasks and notes in a browser                |
 
-`npm run shots` needs a Playwright browser once: `npx playwright install chromium`. It is not in CI; run it after a
-change to a screen and look at the pictures.
+`npm run shots` and `npm run flows` need a Playwright browser once: `npx playwright install chromium`. They are not in
+CI; run them after a change to a screen and look at the pictures.

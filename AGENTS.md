@@ -45,6 +45,7 @@ npm run check          # typecheck (with the API contract), lint, format check, 
 npm run build
 npm run smoke
 npm run shots          # harness + screenshots of every screen, both themes
+npm run flows          # the journal's flows in a phone-sized browser
 npm run commitlint
 tofu -chdir=infra validate && tofu -chdir=infra plan
 ```

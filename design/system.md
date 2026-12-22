@@ -10,13 +10,13 @@ Cztery zakładki i jeden przycisk dodawania. Zamiast dwóch aplikacji z przełą
 
 | Zakładka | Co jest w środku | Skąd pochodzi dziś |
 |---|---|---|
-| **Dzień** | jeden ekran bez segmentów: data (wejście do kalendarza), stan dnia, pole „Co dodać?”, Teraz/Dalej, nawyki, plan dnia (wydarzenia i zadania w jednej liście), cele tygodnia, „Więcej” — patrz [`day.md`](day.md) | cały `/dzien/` (7 sekcji z szuflady) |
+| **Dzień** | jeden dzień: data (wejście do kalendarza), orbita, pasek tygodnia, sekcje Nawyki, Zadania, Notatki, pod nimi wydarzenia i cele tygodnia, gdy są; patrz [`day.md`](day.md) | cały `/dzien/` (7 sekcji z szuflady) |
 | **Ekipa** | wybór grupy/wyjazdu, saldo, „kto komu”, lista wydatków, historia | ekran grup + tablica grupy + historia + ludzie |
 | **Gry** | przełącznik gier (Koło, Ruletka, Rakieta, Blackjack, Wyścig) i stół | `#/g/…/gry` i podstrony |
 | **Ty** | profil, statystyki, treningi, motyw, intro, powiadomienia, grupy, wyloguj | „Ty” z Wydatków + ustawienia z nagłówka Dnia |
 
-- **„+” na środku paska jest kontekstowy**: w Ekipie otwiera od razu arkusz wydatku, w Dniu pole „Co dodać?”,
-  które samo rozpoznaje rodzaj i datę („jutro 9 spotkanie z Elą”), bez ręcznego wyboru rodzaju.
+- **„+” na środku paska jest kontekstowy**: w Ekipie otwiera od razu arkusz wydatku, w Dniu pyta „Co dodać?”
+  (zadanie, nawyk, notatka, wydarzenie, cel tygodnia); rodzaj zawsze wybiera człowiek.
 - Ekipa pokazuje na wierzchu ostatnio otwartą grupę (saldo, moje przelewy, „Wydatek” i „Oddaję”
   bez wchodzenia w grupę), pod nią pozostałe grupy. „+” bez otwartej grupy dodaje do ostatniej.
   Gry otwierają gry ostatniej grupy z „Zagraj dalej” dla ostatniej gry. Zmiana grupy z nagłówka („Narty · Białka ▾”).
@@ -32,14 +32,13 @@ Cztery zakładki i jeden przycisk dodawania. Zamiast dwóch aplikacji z przełą
 | Płacę za kawę na wyjeździe | „+” → kwota na własnej klawiaturze → kategoria → „Dodaj” | **4–7** (płacący = ja, podział = wszyscy domyślnie) |
 | Kto komu wisi | Ekipa → saldo i „kto komu” na pierwszym ekranie, uproszczone przelewy | **1** |
 | Oddaję dług | Ekipa → „Oddaję” przy swoim wierszu | **2** + potwierdzenie |
-| Plan dnia | Dzień → „Teraz / Dalej” i jedna lista dnia z linią „teraz” | **0** |
-| Spotkanie na jutro | Dzień → „jutro 9 spotkanie z Elą” → „Dodaj” | **2** + pisanie |
+| Zadanie na jutro | „+” → Zadanie → „Jutro” → „Dodaj zadanie” | **4** + pisanie |
+| Wczorajszy dzień | Dzień → wczoraj na pasku tygodnia | **1** |
 | Cały tydzień | Dzień → data w nagłówku → tydzień pod miesiącem | **1** |
 | Losujemy, kto stawia | Gry → Koło → „Kręć kołem” | **2** |
 
-Zasada: treść przed formularzem. Żaden ekran nie zaczyna się od formularza; dodawanie przez „+”. Wyjątek: Dzień ma
-pod stanem dnia jedno pole „Co dodać?” — jedna linia zamiast arkusza z pięcioma rodzajami ([`day.md`](day.md)).
-Akcje na wierszach (edytuj, przenieś, usuń) chowają się pod przytrzymaniem/przesunięciem, nie są stale widoczne.
+Zasada: treść przed formularzem. Żaden ekran nie zaczyna się od formularza; dodawanie przez „+”. W Dniu
+kółko odhacza, a reszta wiersza otwiera edycję z widocznym „Usuń” ([`day.md`](day.md)).
 
 ## 3. Tokeny
 

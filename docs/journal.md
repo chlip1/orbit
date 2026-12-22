@@ -6,9 +6,10 @@ The private day journal, the Dzień tab of the app (`#/dzien`). Every account ha
 
 ```
 backend/src/journal/     common (router, dynamo, errors, zod), domains, models, index.ts, claims.ts
-app/src/day/             data (provider, client), features (pure logic: capture parser, day agenda, habits,
-                         calendar, workouts), screens: DayScreen (today), DayList, QuickAdd, AddSheet, Calendar,
-                         Habits, Todos, Notes, Goals, Palette, Reviews (stats, workouts)
+app/src/day/             data (provider, client, write queue, removals), features (pure logic: day agenda, tasks,
+                         notes, habits, calendar, workouts), screens: DayScreen, Habits, Todos, Notes, NoteScreen,
+                         Calendar, Palette, Reviews (stats, workouts), sheets: AddSheet (what to add), TaskSheet,
+                         HabitSheet, GoalSheet
 app/public/sw.js         the app's service worker, scope /
 ```
 
@@ -30,17 +31,24 @@ app/public/sw.js         the app's service worker, scope /
 ## Frontend
 
 - One sign-in and one session for the whole app; the journal provider and the crew store mount together.
-- Dzień opens by default on one screen, no segments: the date (the only way into the calendar; swipe the header to
-  change the day), one sentence and the habit orbit, the „Co dodać?” field, „Teraz / Dalej”, habit tiles, the day
-  plan as one list (events on a time axis with a „now” line, to-dos without a time below), the week's goals when there
-  are any, and „Więcej” (notes, all to-dos, habits, search). Design and tap counts: `design/day.md`.
-- „Co dodać?” reads one Polish sentence (`features/capture/parseCapture.ts`): „jutro 9 spotkanie z Elą” is an event,
-  „kupić mleko” a to-do, „codziennie medytacja” a habit, „notatka: …”, „cel: …” say the kind outright. A live preview
-  shows what was understood; one tap gives a recognised date, time or rhythm back to the title or changes the kind.
-  „+” on the tab bar opens the same field in a sheet. ⌘K opens the palette (jump anywhere, including a crew group,
-  search to-dos, events and notes, add a to-do or note).
-- `#/dzien/plan` is the month with the selected week under it (and the hour grid on desktop), `#/dzien/notatki` the
-  notes, `#/dzien/zadania` all to-dos (backlog, later, stale), `#/dzien/nawyki` habit management and history.
+- Dzień is one screen with named sections: the date (opens the month), the habit orbit, a week strip that changes the
+  day with one tap, then Nawyki, Zadania and Notatki, and below them events and the week's goals when there are any.
+  Design and reasons: `design/day.md`.
+- One rule for every row: the circle or square ticks, the rest of the row opens editing. Editing always shows Usuń.
+- „+” asks what to add (task, habit, note, event, goal); on a screen of one kind it adds that kind. Nothing is guessed
+  from the text. ⌘K or the magnifier opens the palette (jump anywhere, including a crew group, search to-dos, events
+  and notes, add a to-do or note).
+- `#/dzien/plan` is the month with the selected week under it (and the hour grid on desktop), `#/dzien/zadania` all
+  to-dos (today, planned, without a date, recently done), `#/dzien/nawyki` the habits with their history,
+  `#/dzien/notatki` the notes. A note has its own address (`#/dzien/notatki/<id>`, `/nowa`, `/nowa/<date>`), so the
+  back gesture closes it.
+- Notes save themselves (`features/notes/noteSaver.ts`): after a pause in typing, on leaving and when the app goes to the
+  background. A failed save is shown and the text is kept until it goes through or the app is closed.
+- Deleting hides the item at once and sends `DELETE` after 8 seconds or when the app goes to the background
+  (`data/removals.ts`), so „Cofnij” restores the very same item. Writes to one item go out in order
+  (`data/writeQueue.ts`), and a refresh never overwrites a write that is still on its way.
+- Closing a repeating to-do creates the next one under an id derived from the closed one; reopening it takes an untouched
+  next one back (`FollowUpTodoMapper`).
 - Statistics and workouts live under Ty (`#/ty/statystyki`, `#/ty/treningi`); workouts only for the Cognito
   group `workouts` (feature from `GET /me`).
 - Journal-only accounts see the whole journal; Ekipa (and with it the games) says „Nie jesteś w żadnej grupie”.
@@ -54,7 +62,8 @@ npm run dev        # http://localhost:5173/#/dzien, proxies /v1 to VITE_DEV_ORIG
 npm run typecheck
 npm test
 npm run harness    # dist-harness/app.html#/dzien, ?theme=dark, ?mode=empty|noprofile|loading|offline, ?admin=1
-npm run shots      # screenshots of every screen into ../design/shots/app/
+npm run shots      # screenshots of every screen into ../design/shots/app/ (-- dzien for some of them)
+npm run flows      # adding, ticking, editing, deleting and undoing in a phone-sized browser
 ```
 
 ## Open questions
