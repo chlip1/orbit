@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTableFeed } from "../live";
 import { api, errorMessage, type RocketState } from "../api";
+import { DEFAULT_CHIP } from "../bets";
+import { BetSpot, BetTray, ReadyButton } from "../BetTray";
+import { formatChips } from "../chips";
 import { rocketEngine, sfx, unlock } from "../sfx";
 import { useStore } from "../store";
-import { LobbyBanner, TablePresence } from "../TablePresence";
+import { LobbyBanner, GameTop } from "../TablePresence";
 import { Avatar, inkFor } from "../ui";
-import { Icon } from "../design/Icon";
+import { useBets } from "../useBets";
 
 /**
  * Rakieta: wszyscy stawiają i klikają „Gotowy”, rakieta startuje, mnożnik rośnie (×e^(k·t)).
@@ -13,7 +16,6 @@ import { Icon } from "../design/Icon";
  * przed startem (widać jego skrót), a po wybuchu pokazuje ziarno do sprawdzenia.
  */
 
-const CHIPS = [10, 50, 100, 500];
 const AUTOS: (number | null)[] = [null, 1.5, 2, 3, 5, 10];
 const W = 400;
 const H = 230;
@@ -26,10 +28,8 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
   const { me, memberById } = useStore();
   const [state, setState] = useState<RocketState | null>(null);
   const [present, setPresent] = useState<string[] | undefined>(undefined);
-  const [amount, setAmount] = useState(0);
   const [auto, setAuto] = useState<number | null>(null);
-  const [chip, setChip] = useState(CHIPS[1]!);
-  const [dirty, setDirty] = useState(false);
+  const [chip, setChip] = useState(DEFAULT_CHIP);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -39,8 +39,15 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
   const seenLast = useRef<string | null | undefined>(undefined);
   const lastRound = useRef<string | null>(null);
   const flyingRef = useRef(false);
-  const dirtyRef = useRef(false);
   const myRound = useRef<string | null>(null);
+  const dirtyRef = useRef(false);
+  const { bets: amount, dirty, canUndo, settle, place, undo, touch } = useBets<number, RocketState>({
+    empty: 0,
+    same: Object.is,
+    save: bet => api.rocketBet(scope, bet, auto),
+    onSaved: next => sync(next),
+    onError: cause => setError(errorMessage(cause)),
+  });
   dirtyRef.current = dirty;
 
   const serverNow = () => Date.now() + offset.current;
@@ -79,13 +86,11 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
         lastRound.current = next.roundId;
         rocketEngine.start();
       }
-      if (!dirtyRef.current) {
-        const mine = next.bets.find(bet => bet.memberId === me?.id);
-        setAmount(mine?.amount ?? 0);
-        setAuto(mine?.auto ?? null);
-      }
+      const mine = next.bets.find(bet => bet.memberId === me?.id);
+      if (mine && !dirtyRef.current) setAuto(mine.auto);
+      settle(mine?.amount ?? 0);
     },
-    [me?.id, explode],
+    [me?.id, explode, settle],
   );
 
   // stan stołu: od razu po każdej zmianie (połączenie na żywo), zapasowo w locie co 0,4 s, przy zakładach co 1 s, przy pustym stole co 4 s
@@ -116,24 +121,6 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // zakład idzie na serwer pół sekundy po ostatniej zmianie
-  useEffect(() => {
-    if (!dirty) return;
-    const timer = window.setTimeout(async () => {
-      setBusy(true);
-      setError(null);
-      try {
-        sync(await api.rocketBet(scope, amount, auto));
-      } catch (cause) {
-        setError(errorMessage(cause));
-      }
-      setDirty(false);
-      dirtyRef.current = false;
-      setBusy(false);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [dirty, amount, auto, scope, sync]);
-
   void now;
   const flying = state?.phase === "flying" && !boom;
   const elapsed = flying && state?.startAt ? serverNow() - state.startAt : 0;
@@ -146,7 +133,8 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
 
   const myChips = state?.players.find(row => row.memberId === me?.id);
   const myBet = state?.bets.find(bet => bet.memberId === me?.id);
-  const available = (myChips?.balance ?? 0) + (myBet?.amount ?? 0);
+  const left = (myChips?.balance ?? 0) + (myBet?.amount ?? 0) - amount;
+  const betting = state?.phase === "betting";
   const inRocket = Boolean(flying && myBet && myBet.cashout === null && !(myBet.auto && myBet.auto <= multiplier));
   const name = (id: string) => (id === me?.id ? "Ty" : memberById.get(id)?.name ?? "…");
 
@@ -191,14 +179,13 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
 
   function addChip() {
     unlock();
-    if (amount + chip > available) {
+    if (chip > left) {
       setError("Nie masz tylu żetonów.");
       return;
     }
     sfx.chip();
     setError(null);
-    setAmount(amount + chip);
-    setDirty(true);
+    place(amount + chip);
   }
 
   const cashedPins = (state?.bets ?? []).filter(bet => bet.cashout !== null);
@@ -207,12 +194,7 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
 
   return (
     <div className="page page-game rocket" onPointerDown={unlock}>
-      <button type="button" className="back" onClick={onBack}>
-        <Icon name="left" />
-        Gry
-      </button>
-
-      <TablePresence scope={scope} game="rocket" present={present} ready={(state?.bets ?? []).filter(bet => bet.ready).map(bet => bet.memberId)} label="Na pokładzie" />
+      <GameTop onBack={onBack} scope={scope} game="rocket" present={present} ready={(state?.bets ?? []).filter(bet => bet.ready).map(bet => bet.memberId)} label="Na pokładzie" />
 
       <LobbyBanner launchAt={state?.phase === "betting" ? state?.launchAt : null} now={state?.now} present={present} bettors={state?.phase === "betting" ? state.bets : []} />
       <section className={`rocket-panel${boom ? " rocket-boom" : ""}${flying && multiplier >= 5 ? " rocket-shake" : ""}`}>
@@ -220,7 +202,7 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
           <h2>Rakieta</h2>
           <span className="casino-chips">
             <span className="token-mini" aria-hidden="true" />
-            {myChips?.balance ?? "…"}
+            {myChips ? formatChips(left) : "…"}
           </span>
         </div>
 
@@ -338,63 +320,26 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
         )}
         {flying && !myBet && <p className="rocket-note">Kibicujesz. Zagrasz w następnej rundzie.</p>}
 
-        {state?.phase === "betting" && myBet && !dirty && (
-          <button type="button" className={myBet.ready ? "spin-button spin-button-ready" : "spin-button"} onClick={ready} disabled={busy}>
-            {myBet.ready ? "Gotowy ✓  (stuknij, żeby cofnąć)" : "Gotowy do startu"}
-          </button>
-        )}
-
-        <p className="fair-note">
-          {flying && state?.hash
-            ? `Wynik wylosowany przed startem. Skrót: ${state.hash.slice(0, 16)}…`
-            : state?.last
-              ? `Ostatni wybuch ×${fmt(state.last.crash)}. Ziarno: ${state.last.seed.slice(0, 12)}… (sha256 z „ziarno:wynik” = skrót sprzed startu)`
-              : "Punkt wybuchu losuje serwer przed startem i pokazuje jego skrót, więc nie da się go zmienić w locie."}
-        </p>
       </section>
 
       <section className="casino-betting">
-        <div className="race-bet">
-          <span>
-            Stawka <strong>{amount}</strong>
-            {auto ? (
-              <>
-                , auto wysiadka przy <strong>×{fmt(auto)}</strong>
-              </>
-            ) : null}
-            {dirty || busy ? " (kładę…)" : ""}
-          </span>
-          <span className="race-bet-actions">
-            <button
-              type="button"
-              className="btn small"
-              disabled={state?.phase !== "betting" || amount === 0}
-              onClick={() => {
-                setAmount(0);
-                setDirty(true);
-              }}
-            >
-              Wyczyść
-            </button>
-            <button type="button" className="btn small primary" disabled={state?.phase !== "betting"} onClick={addChip}>
-              +{chip}
-            </button>
-          </span>
-        </div>
-        <div className="chip-picker" role="radiogroup" aria-label="Wartość żetonu">
-          {CHIPS.map(value => (
-            <button
-              type="button"
-              key={value}
-              role="radio"
-              aria-checked={chip === value}
-              className={chip === value ? `token token-${value} token-on` : `token token-${value}`}
-              onClick={() => setChip(value)}
-            >
-              <span>{value}</span>
-            </button>
-          ))}
-        </div>
+        <BetTray
+          left={myChips ? left : null}
+          stake={amount}
+          chip={chip}
+          onChip={setChip}
+          canUndo={canUndo}
+          onUndo={() => {
+            setError(null);
+            undo();
+          }}
+          onClear={() => {
+            setError(null);
+            place(0);
+          }}
+          locked={!betting}
+        />
+        <BetSpot stake={amount} chip={chip} onPlace={addChip} locked={!betting} lockedText={state ? "Zakłady wrócą po locie" : "Wczytuję stół…"} />
         <div className="field">
           <span>Automatyczna wysiadka</span>
           <div className="chips">
@@ -406,7 +351,7 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
                 disabled={state?.phase !== "betting"}
                 onClick={() => {
                   setAuto(value);
-                  if (amount > 0) setDirty(true);
+                  if (amount > 0) touch();
                 }}
               >
                 {value ? `×${fmt(value)}` : "ręcznie"}
@@ -419,7 +364,20 @@ export function Rocket({ scope, onBack }: { scope: string; onBack: () => void })
             {error}
           </p>
         )}
+        {betting && (myBet || amount > 0) && (
+          <ReadyButton ready={myBet?.ready ?? false} dirty={dirty} disabled={busy} onClick={() => void ready()}>
+            Gotowy do startu
+          </ReadyButton>
+        )}
       </section>
+
+      <p className="fair-note">
+        {flying && state?.hash
+          ? `Wynik wylosowany przed startem. Skrót: ${state.hash.slice(0, 16)}…`
+          : state?.last
+            ? `Ostatni wybuch ×${fmt(state.last.crash)}. Ziarno: ${state.last.seed.slice(0, 12)}… (sha256 z „ziarno:wynik” = skrót sprzed startu)`
+            : "Punkt wybuchu losuje serwer przed startem i pokazuje jego skrót, więc nie da się go zmienić w locie."}
+      </p>
 
       <section className="board-panel">
         <div className="panel-head">

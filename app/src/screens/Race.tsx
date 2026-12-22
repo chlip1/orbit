@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { Icon } from "../design/Icon";
 import { useTableFeed } from "../live";
 import { api, errorMessage, type RaceBet, type RaceState } from "../api";
+import { addStake, DEFAULT_CHIP, dropStake, sameStakes, shortAmount, tokensFor, totalOf, type Stakes } from "../bets";
+import { BetTray, MyBets, ReadyButton } from "../BetTray";
+import { formatChips } from "../chips";
 import { music } from "../music";
 import { setSound, sfx, soundOn, unlock } from "../sfx";
 import { useStore } from "../store";
-import { LobbyBanner, TablePresence } from "../TablePresence";
+import { LobbyBanner, GameTop } from "../TablePresence";
 import { Avatar, inkFor } from "../ui";
+import { useBets } from "../useBets";
 import { FINISH, RaceTrack } from "./RaceTrack";
 
 /**
@@ -17,7 +21,6 @@ import { FINISH, RaceTrack } from "./RaceTrack";
  * Po obróceniu telefonu stadion zajmuje cały ekran.
  */
 
-const CHIPS = [10, 50, 100, 500];
 const FRAME_MS = 300;
 const COUNTDOWN = 3;
 const BOOST_EVENTS = new Set(["turbo", "beer-good", "sprint"]);
@@ -35,14 +38,14 @@ const EVENT_TEXT: Record<string, { icon: string; text: (name: string) => string 
 };
 
 const betKey = (bet: Pick<RaceBet, "kind" | "runnerId">) => `${bet.kind}:${bet.runnerId}`;
+const NO_BETS: Stakes<RaceBet> = new Map();
+const stakesOf = (bets: RaceBet[]): Stakes<RaceBet> => new Map(bets.map(bet => [betKey(bet), bet]));
 
 export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
   const { me, memberById } = useStore();
   const [state, setState] = useState<RaceState | null>(null);
-  const [draft, setDraft] = useState<Map<string, RaceBet>>(new Map());
   const [kind, setKind] = useState<Kind>("win");
-  const [chip, setChip] = useState(CHIPS[1]!);
-  const [dirty, setDirty] = useState(false);
+  const [chip, setChip] = useState(DEFAULT_CHIP);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sound, setSoundState] = useState(soundOn);
@@ -57,11 +60,15 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
   const [theater, setTheater] = useState(false);
   const [present, setPresent] = useState<string[] | undefined>(undefined);
   const seen = useRef<string | null | undefined>(undefined);
-  const dirtyRef = useRef(false);
   const lively = useRef(false);
-  const version = useRef(0);
   const raf = useRef(0);
-  dirtyRef.current = dirty;
+  const { bets: draft, dirty, canUndo, settle, place, undo } = useBets<Stakes<RaceBet>, RaceState>({
+    empty: NO_BETS,
+    same: sameStakes,
+    save: bets => api.raceBets(scope, [...bets.values()]),
+    onSaved: next => sync(next),
+    onError: cause => setError(errorMessage(cause)),
+  });
 
   useEffect(
     () => () => {
@@ -155,12 +162,9 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
         seen.current = latest.id;
         play(latest);
       }
-      if (!dirtyRef.current) {
-        const mine = next.bets.find(row => row.memberId === me?.id)?.bets ?? [];
-        setDraft(new Map(mine.map(bet => [betKey(bet), bet])));
-      }
+      settle(stakesOf(next.bets.find(row => row.memberId === me?.id)?.bets ?? []));
     },
-    [me?.id, play],
+    [me?.id, play, settle],
   );
 
   useTableFeed({
@@ -172,37 +176,15 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
     interval: () => (lively.current ? 1000 : 4000),
   });
 
-  // zakłady lecą na serwer pół sekundy po ostatnim stuknięciu, żeby inni widzieli je od razu
-  useEffect(() => {
-    if (!dirty) return;
-    const sent = version.current;
-    const timer = window.setTimeout(async () => {
-      setBusy(true);
-      setError(null);
-      try {
-        const next = await api.raceBets(scope, [...draft.values()]);
-        if (version.current === sent) {
-          setDirty(false);
-          dirtyRef.current = false;
-        }
-        sync(next);
-      } catch (cause) {
-        setError(errorMessage(cause));
-        setDirty(false);
-        dirtyRef.current = false;
-      }
-      setBusy(false);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [dirty, draft, scope, sync]);
-
   const name = (id: string | undefined | null) => (id === me?.id ? "Ty" : memberById.get(id ?? "")?.name ?? "…");
   const myChips = state?.players.find(row => row.memberId === me?.id);
   const myRow = state?.bets.find(row => row.memberId === me?.id);
-  const draftTotal = [...draft.values()].reduce((sum, bet) => sum + bet.amount, 0);
-  const available = (myChips?.balance ?? 0) + (myRow?.total ?? 0);
+  const draftTotal = totalOf(draft);
+  const left = (myChips?.balance ?? 0) + (myRow?.total ?? 0) - draftTotal;
   const runners = playing?.runners ?? state?.runners ?? [];
   const podiumAllowed = (state?.runners.length ?? 0) >= 4;
+  const winOdds = `×${runners.length || "?"}`;
+  const podiumOdds = `×${(runners.length / 3).toFixed(1).replace(".0", "")}`;
   const bettors = state?.bets ?? [];
   const showFinal = Boolean(finished && !bettors.length && !playing);
 
@@ -258,36 +240,17 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
   const readyCount = bettors.filter(row => row.ready).length;
   const imReady = myRow?.ready ?? false;
 
-  function change(update: (current: Map<string, RaceBet>) => Map<string, RaceBet>) {
-    setDraft(update);
-    version.current += 1;
-    setDirty(true);
-  }
-
   function addOn(runnerId: string) {
     unlock();
     if (playing) return;
     setError(null);
     if (kind === "podium" && !podiumAllowed) return;
-    if (draftTotal + chip > available) {
+    if (chip > left) {
       setError("Nie masz tylu żetonów.");
       return;
     }
     sfx.chip();
-    change(current => {
-      const next = new Map(current);
-      const key = betKey({ kind, runnerId });
-      next.set(key, { runnerId, kind, amount: (next.get(key)?.amount ?? 0) + chip });
-      return next;
-    });
-  }
-
-  function remove(key: string) {
-    change(current => {
-      const next = new Map(current);
-      next.delete(key);
-      return next;
-    });
+    place(addStake(draft, betKey({ kind, runnerId }), { runnerId, kind, amount: chip }));
   }
 
   async function toggleReady() {
@@ -319,12 +282,7 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
 
   return (
     <div className={playing ? "page page-game race race-live" : "page page-game race"} onPointerDown={unlock}>
-      <button type="button" className="back" onClick={onBack}>
-        <Icon name="left" />
-        Gry
-      </button>
-
-      <TablePresence scope={scope} game="race" present={present} ready={(state?.bets ?? []).filter(row => row.ready).map(row => row.memberId)} label="Na trybunach" />
+      <GameTop onBack={onBack} scope={scope} game="race" present={present} ready={(state?.bets ?? []).filter(row => row.ready).map(row => row.memberId)} label="Na trybunach" />
 
       <LobbyBanner launchAt={state?.launchAt} now={state?.now} present={present} bettors={state?.bets ?? []} />
       <section className="board-panel race-panel race-stage">
@@ -349,7 +307,7 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
             </button>
             <span className="casino-chips">
               <span className="token-mini" aria-hidden="true" />
-              {myChips?.balance ?? "…"}
+              {myChips ? formatChips(left) : "…"}
             </span>
           </span>
         </div>
@@ -357,8 +315,8 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
         <div className="race-hud">
           <span className="hud-pill">{lap ? `Okrążenie ${lap}/2` : "2 okrążenia"}</span>
           <span className="hud-pill">
-            Zwycięzca ×{runners.length || "?"}
-            {podiumAllowed ? `, podium ×${(runners.length / 3).toFixed(1).replace(".0", "")}` : ""}
+            Zwycięzca {winOdds}
+            {podiumAllowed ? `, podium ${podiumOdds}` : ""}
           </span>
         </div>
 
@@ -417,11 +375,6 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
                   ? `Ostatni bieg wygrał(a) ${name(finished!.winner)}.`
                   : "Wybierz rodzaj zakładu i stukaj biegaczy niżej."}
             </p>
-            {myRow && !dirty && (
-              <button type="button" className={imReady ? "spin-button spin-button-ready" : "spin-button"} onClick={toggleReady} disabled={busy}>
-                {imReady ? "Gotowy ✓  (stuknij, żeby cofnąć)" : "Gotowy"}
-              </button>
-            )}
             {lastRace && !bettors.length && (
               <button type="button" className="link replay-link" onClick={() => play(lastRace, true)}>
                 Powtórka ostatniego biegu
@@ -434,7 +387,7 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
       <section className="casino-betting">
         <div className="seg segmented-small" role="radiogroup" aria-label="Rodzaj zakładu">
           <button type="button" role="radio" aria-checked={kind === "win"} className={kind === "win" ? "on" : ""} onClick={() => setKind("win")}>
-            Na zwycięzcę ×{runners.length}
+            Na zwycięzcę {winOdds}
           </button>
           <button
             type="button"
@@ -444,33 +397,38 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
             onClick={() => setKind("podium")}
             disabled={!podiumAllowed}
           >
-            Na podium ×{(runners.length / 3).toFixed(1).replace(".0", "")}
+            Na podium {podiumOdds}
           </button>
         </div>
 
-        <div className="chip-picker" role="radiogroup" aria-label="Wartość żetonu">
-          {CHIPS.map(value => (
-            <button
-              type="button"
-              key={value}
-              role="radio"
-              aria-checked={chip === value}
-              className={chip === value ? `token token-${value} token-on` : `token token-${value}`}
-              onClick={() => setChip(value)}
-            >
-              <span>{value}</span>
-            </button>
-          ))}
-        </div>
+        <BetTray
+          left={myChips ? left : null}
+          stake={draftTotal}
+          chip={chip}
+          onChip={setChip}
+          canUndo={canUndo}
+          onUndo={() => {
+            setError(null);
+            undo();
+          }}
+          onClear={() => {
+            setError(null);
+            place(NO_BETS);
+          }}
+          locked={Boolean(playing)}
+        />
+        <p className="bet-hint">
+          {playing ? "Zakłady wrócą po biegu." : `Stuknij biegacza, żeby postawić ${chip} ${kind === "win" ? "na zwycięzcę" : "na podium"}.`}
+        </p>
 
         <ul className="runner-cards">
           {(state?.runners ?? []).map(id => {
             const backers = bettors.flatMap(row => row.bets.filter(bet => bet.runnerId === id).map(bet => ({ ...bet, memberId: row.memberId, ready: row.ready })));
-            const mine = [...draft.values()].filter(bet => bet.runnerId === id);
+            const mine = [...draft.values()].filter(bet => bet.runnerId === id).reduce((sum, bet) => sum + bet.amount, 0);
             const places = form(id);
             return (
               <li key={id}>
-                <button type="button" className={mine.length ? "runner-card runner-card-on" : "runner-card"} onClick={() => addOn(id)} disabled={Boolean(playing)}>
+                <button type="button" className={mine ? "runner-card runner-card-on" : "runner-card"} onClick={() => addOn(id)} disabled={Boolean(playing)}>
                   <Avatar member={memberById.get(id)} size={38} />
                   <span className="runner-info">
                     <strong>{name(id)}</strong>
@@ -495,41 +453,40 @@ export function Race({ scope, onBack }: { scope: string; onBack: () => void }) {
                             {bet.ready && " ✓"}
                           </span>
                         ))}
-                      {mine.map(bet => (
-                        <span key={bet.kind} className="backer backer-mine" style={{ "--c": inkFor(me?.id ?? "") } as CSSProperties}>
-                          ty {bet.amount}
-                          {bet.kind === "podium" ? " podium" : ""}
-                        </span>
-                      ))}
                     </span>
                   </span>
+                  {mine > 0 && (
+                    <span className="runner-stake num">
+                      <span className={`token token-dot token-${tokensFor(mine, 1)[0]}`} aria-hidden="true" />
+                      <span className="visually-hidden">Twoja stawka </span>
+                      {shortAmount(mine)}
+                    </span>
+                  )}
                 </button>
               </li>
             );
           })}
         </ul>
 
-        {draft.size > 0 && (
-          <ul className="bet-list">
-            {[...draft.entries()].map(([key, bet]) => (
-              <li key={key}>
-                <span>
-                  {bet.kind === "win" ? "Zwycięzca" : "Podium"}: {name(bet.runnerId)}
-                </span>
-                <strong>{bet.amount}</strong>
-                <button type="button" className="bet-remove" aria-label="Usuń zakład" onClick={() => remove(key)} disabled={Boolean(playing)}>
-                  <Icon name="x" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="hint hint-small">{dirty || busy ? "Kładę zakłady na stół…" : draftTotal ? `Na stole ${draftTotal} żetonów.` : "Stuknij biegacza, żeby dołożyć żeton wybranej wartości."}</p>
         {error && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
+        {draft.size > 0 && (
+          <MyBets
+            total={draftTotal}
+            items={[...draft].map(([key, bet]) => ({
+              key,
+              label: `${bet.kind === "win" ? "Zwycięzca" : "Podium"}: ${name(bet.runnerId)}`,
+              odds: bet.kind === "win" ? winOdds : podiumOdds,
+              amount: bet.amount,
+            }))}
+            onRemove={key => place(dropStake(draft, key))}
+            locked={Boolean(playing)}
+          />
+        )}
+        {!playing && (myRow || draft.size > 0) && <ReadyButton ready={imReady} dirty={dirty} disabled={busy} onClick={() => void toggleReady()} />}
       </section>
 
       {theater && (

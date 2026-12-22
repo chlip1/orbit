@@ -152,7 +152,11 @@
   align-items: center;
   gap: 6px;
   font-weight: 700;
-  color: var(--led-amber);
+  color: var(--accent-ink);
+}
+
+.bj-head .casino-chips {
+  color: var(--accent);
 }
 
 .wheel {
@@ -388,10 +392,147 @@
   gap: 12px;
 }
 
+.bet-tray {
+  display: grid;
+  gap: 12px;
+  padding: 8px 12px 12px;
+  border-radius: var(--r-l);
+  background: var(--bg-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.bet-tray-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bet-stat {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.bet-stat small {
+  font-size: var(--fs-micro);
+  color: var(--ink-2);
+}
+
+.bet-stat b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.bet-stat-stake b {
+  color: var(--accent-ink);
+}
+
+.bet-tool {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 56px;
+  min-height: 48px;
+  border-radius: var(--r-m);
+  color: var(--ink);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.bet-tool .ic {
+  width: 20px;
+  height: 20px;
+}
+
+.bet-tool:active {
+  background: var(--bg-3);
+}
+
+.bet-tool:disabled {
+  color: var(--ink-3);
+  opacity: 0.5;
+}
+
 .chip-picker {
   display: flex;
   justify-content: center;
-  gap: 12px;
+  gap: 14px;
+}
+
+.bet-spot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 80px;
+  padding: 6px 18px;
+  border-radius: var(--r-l);
+  background: radial-gradient(120% 140% at 20% 0%, var(--felt), var(--felt-deep));
+  box-shadow: inset 0 0 0 1.5px var(--felt-line);
+  color: var(--felt-ink);
+  text-align: left;
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.bet-spot:active {
+  transform: scale(0.985);
+}
+
+.bet-spot:disabled {
+  opacity: 0.6;
+}
+
+.bet-spot-ring {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px dashed var(--felt-line);
+}
+
+.bet-spot-text {
+  display: grid;
+  gap: 2px;
+}
+
+.bet-spot-text strong {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.bet-spot-text small {
+  font-size: var(--fs-meta);
+}
+
+.stake-chips {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+}
+
+.token.token-small {
+  grid-area: 1 / 1;
+  width: 38px;
+  height: 38px;
+  opacity: 1;
+  translate: 0 calc(var(--i) * -4px);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.4);
+}
+
+.stake-chips .chip-amount {
+  left: 50%;
+  top: calc(100% - 8px);
+  translate: -50% 0;
+  font-size: 11px;
+  line-height: 16px;
 }
 
 /* żetony jak prawdziwe: pasy na brzegu, biały pierścień, nominał w środku */
@@ -441,6 +582,10 @@
     0 0 0 3px #e3b04b,
     0 8px 0 rgba(0, 0, 0, 0.3),
     0 12px 20px rgba(0, 0, 0, 0.3);
+}
+
+.token-over {
+  opacity: 0.35;
 }
 
 .token-mini {
@@ -590,7 +735,10 @@
 .my-bets-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  min-height: var(--tap);
+  padding-right: 14px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -602,19 +750,6 @@
 .my-bets-head strong {
   font-family: var(--font-num);
   font-size: var(--fs-small);
-}
-
-.my-bets-clear {
-  margin-left: auto;
-  min-height: var(--tap);
-  padding: 0 10px;
-  color: var(--accent-ink);
-  font-size: var(--fs-meta);
-  font-weight: 650;
-}
-
-.my-bets-clear:disabled {
-  color: var(--ink-3);
 }
 
 .my-bets .bet-list {
@@ -694,6 +829,9 @@
 }
 
 .casino .casino-status {
+  display: grid;
+  align-content: center;
+  min-height: 2lh;
   margin: 6px 0 12px;
   font-size: 15px;
   font-weight: 600;
@@ -1176,24 +1314,7 @@
   color: #fff;
   font-size: 11px;
   font-weight: 700;
-}
-
-.race-bet {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--sheet);
-  box-shadow: var(--shadow);
-  font-size: 14px;
-}
-
-.race-bet-actions {
-  display: flex;
-  gap: 6px;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1487,16 +1608,18 @@
   padding: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 12px 8px;
 }
 
 .runner-card {
+  position: relative;
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 8px;
+  min-height: 72px;
   padding: 10px;
   border-radius: 14px;
   background: var(--sheet);
@@ -1507,6 +1630,29 @@
 .runner-card-on {
   box-shadow:
     inset 0 0 0 2px var(--led-amber);
+}
+
+.runner-stake {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+}
+
+.token.token-dot {
+  width: 20px;
+  height: 20px;
+  opacity: 1;
+  box-shadow: none;
 }
 
 .runner-info {
@@ -1645,11 +1791,6 @@
 .form-3 {
   background: linear-gradient(#f0b27a, #a3612b);
   color: #111;
-}
-
-.backer-mine {
-  outline: 2px dashed rgba(255, 255, 255, 0.8);
-  outline-offset: -2px;
 }
 
 .replay-link {
@@ -1967,16 +2108,24 @@
 }
 
 /* ───────── kto przy stole i powiadomienia ───────── */
+.game-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .table-presence {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 10px;
-  border-radius: 999px;
-  background: var(--sheet);
-  box-shadow: var(--shadow);
-  font-size: 13px;
   min-width: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--fs-meta);
 }
 
 .presence-dot {
@@ -1990,8 +2139,11 @@
 }
 
 .presence-label {
-  flex: none;
-  font-weight: 750;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
 }
 
 .presence-faces {
@@ -1999,19 +2151,18 @@
   display: flex;
 }
 
+.presence-face + .presence-face {
+  margin-left: -6px;
+}
+
 .presence-face {
-  margin-right: -6px;
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--sheet);
   animation: effect-pop 500ms ease-out;
 }
 
-.presence-names {
-  margin-left: 8px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.presence-more {
+  flex: none;
   color: var(--ink-2);
 }
 
@@ -2291,6 +2442,7 @@
   font-size: 15px;
   letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.7);
+  text-align: center;
 }
 
 .multiplier-white {
@@ -2403,7 +2555,7 @@
 .fair-note {
   margin-top: 8px;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--ink-3);
   overflow-wrap: anywhere;
 }
 
@@ -2615,8 +2767,10 @@
 
 .bj-seats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  align-items: center;
   gap: 8px;
+  min-height: 72px;
   margin-top: 4px;
 }
 
@@ -2771,7 +2925,7 @@
   color: #e3b04b;
 }
 
-.bj .spin-button {
+.bj .race-result .spin-button {
   margin-top: 12px;
 }
 
@@ -2807,6 +2961,10 @@
 .casino-betting > *,
 .page-game > * {
   min-width: 0;
+}
+
+.page-game > .board-panel {
+  margin-top: 0;
 }
 
 .lobby-banner {

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTableFeed } from "../live";
 import { api, errorMessage, type BjResultHand, type BlackjackState } from "../api";
+import { DEFAULT_CHIP } from "../bets";
+import { BetSpot, BetTray, ReadyButton } from "../BetTray";
+import { formatChips } from "../chips";
 import { sfx, unlock } from "../sfx";
 import { useStore } from "../store";
-import { LobbyBanner, TablePresence } from "../TablePresence";
+import { LobbyBanner, GameTop } from "../TablePresence";
 import { Avatar } from "../ui";
-import { Icon } from "../design/Icon";
+import { useBets } from "../useBets";
 
 /**
  * Blackjack przy wspólnym stole: każdy gra swoją ręką przeciw krupierowi.
@@ -13,7 +16,6 @@ import { Icon } from "../design/Icon";
  * Gracze ruszają się po kolei, 30 s na ruch; zakryta karta krupiera odkrywa się na końcu.
  */
 
-const CHIPS = [10, 50, 100, 500];
 const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 const SUITS = ["♠", "♥", "♦", "♣"];
 const OUTCOME: Record<BjResultHand["outcome"], string> = {
@@ -67,9 +69,7 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
   const { me, memberById } = useStore();
   const [state, setState] = useState<BlackjackState | null>(null);
   const [present, setPresent] = useState<string[] | undefined>(undefined);
-  const [amount, setAmount] = useState(0);
-  const [chip, setChip] = useState(CHIPS[1]!);
-  const [dirty, setDirty] = useState(false);
+  const [chip, setChip] = useState(DEFAULT_CHIP);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BlackjackState["last"]>(null);
@@ -78,8 +78,13 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
   const seenLast = useRef<string | null | undefined>(undefined);
   const cardCount = useRef(0);
   const playingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  dirtyRef.current = dirty;
+  const { bets: amount, dirty, canUndo, settle, place, undo } = useBets<number, BlackjackState>({
+    empty: 0,
+    same: Object.is,
+    save: bet => api.bjBet(scope, bet),
+    onSaved: next => sync(next),
+    onError: cause => setError(errorMessage(cause)),
+  });
 
   const sync = useCallback(
     (next: BlackjackState) => {
@@ -103,9 +108,9 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
           }, 1400);
         }
       }
-      if (!dirtyRef.current) setAmount(next.seats.find(seat => seat.memberId === me?.id)?.bet ?? 0);
+      settle(next.seats.find(seat => seat.memberId === me?.id)?.bet ?? 0);
     },
-    [me?.id],
+    [me?.id, settle],
   );
 
   useTableFeed({
@@ -123,27 +128,10 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
     return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const timer = window.setTimeout(async () => {
-      setBusy(true);
-      setError(null);
-      try {
-        sync(await api.bjBet(scope, amount));
-      } catch (cause) {
-        setError(errorMessage(cause));
-      }
-      setDirty(false);
-      dirtyRef.current = false;
-      setBusy(false);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [dirty, amount, scope, sync]);
-
   const name = (id: string) => (id === me?.id ? "Ty" : memberById.get(id)?.name ?? "…");
   const myChips = state?.players.find(row => row.memberId === me?.id);
   const mySeat = state?.seats.find(seat => seat.memberId === me?.id);
-  const available = (myChips?.balance ?? 0) + (mySeat?.bet ?? 0);
+  const left = (myChips?.balance ?? 0) + (mySeat?.bet ?? 0) - amount;
   const playing = state?.phase === "playing";
   const turnSeat = playing && state?.turn ? state.seats[state.turn.seat] : null;
   const myTurn = Boolean(turnSeat && turnSeat.memberId === me?.id);
@@ -183,30 +171,26 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
 
   function addChip() {
     unlock();
-    if (amount + chip > available) {
+    if (chip > left) {
       setError("Nie masz tylu żetonów.");
       return;
     }
     sfx.chip();
     setError(null);
-    setAmount(amount + chip);
-    setDirty(true);
+    place(amount + chip);
   }
 
   const last = !playing ? state?.last : null;
   const dealerCards = playing ? state!.dealer : last ? last.dealer : [];
   const dealerTotal = playing ? state!.dealerTotal : last ? last.dealerTotal : 0;
-  const seats = playing || !last ? state?.seats ?? [] : last.seats.map(seat => ({ memberId: seat.memberId, bet: seat.staked, ready: false, hands: seat.hands.map(hand => ({ ...hand, doubled: false, done: true, fromSplit: false })) }));
+  const openSeats = [...(state?.seats ?? [])];
+  if (state && !playing && !mySeat && me) openSeats.push({ memberId: me.id, bet: 0, ready: false, hands: [] });
+  const seats = playing || !last ? openSeats : last.seats.map(seat => ({ memberId: seat.memberId, bet: seat.staked, ready: false, hands: seat.hands.map(hand => ({ ...hand, doubled: false, done: true, fromSplit: false })) }));
   const myResult = result?.seats.find(seat => seat.memberId === me?.id);
 
   return (
     <div className="page page-game bj" onPointerDown={unlock}>
-      <button type="button" className="back" onClick={onBack}>
-        <Icon name="left" />
-        Gry
-      </button>
-
-      <TablePresence scope={scope} game="blackjack" present={present} ready={(state?.seats ?? []).filter(seat => seat.ready).map(seat => seat.memberId)} />
+      <GameTop onBack={onBack} scope={scope} game="blackjack" present={present} ready={(state?.seats ?? []).filter(seat => seat.ready).map(seat => seat.memberId)} />
 
       <LobbyBanner launchAt={state?.phase === "betting" ? state?.launchAt : null} now={state?.now} present={present} bettors={state?.phase === "betting" ? state.seats : []} />
       <section className="bj-table">
@@ -214,7 +198,7 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
           <h2>Blackjack</h2>
           <span className="casino-chips">
             <span className="token-mini" aria-hidden="true" />
-            {myChips?.balance ?? "…"}
+            {myChips ? formatChips(left) : "…"}
           </span>
         </div>
 
@@ -246,7 +230,7 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
         </svg>
 
         <div className="bj-seats">
-          {seats.length === 0 && <p className="bj-empty-hand">Nikt jeszcze nie siedzi przy stole.</p>}
+          {seats.length === 0 && <p className="bj-empty-hand">Wczytuję stół…</p>}
           {seats.map((seat, seatIndex) => {
             const active = playing && state?.turn?.seat === seatIndex;
             const lastSeat = !playing && last ? last.seats.find(item => item.memberId === seat.memberId) : null;
@@ -255,7 +239,7 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
                 <div className="bj-seat-head">
                   <Avatar member={memberById.get(seat.memberId)} size={26} />
                   <span className="bj-seat-name">{name(seat.memberId)}</span>
-                  <span className="bj-bet">{seat.bet}</span>
+                  {seat.bet > 0 && <span className="bj-bet">{seat.bet}</span>}
                 </div>
                 {seat.hands.length ? (
                   seat.hands.map((hand, handIndex) => (
@@ -266,7 +250,7 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
                     </div>
                   ))
                 ) : (
-                  <span className="bj-seat-status">{seat.ready ? "gotowy" : "obstawia"}</span>
+                  <span className="bj-seat-status">{seat.ready ? "gotowy" : seat.bet > 0 ? "obstawia" : "wolne miejsce"}</span>
                 )}
                 {active && secondsLeft !== null && (
                   <span className="bj-timer" style={{ "--p": `${(secondsLeft / 30) * 100}%` } as CSSProperties}>
@@ -297,55 +281,41 @@ export function Blackjack({ scope, onBack }: { scope: string; onBack: () => void
         {playing && !myTurn && (
           <p className="bj-status">{turnSeat ? `Ruch: ${name(turnSeat.memberId)}${secondsLeft !== null ? ` (${secondsLeft} s)` : ""}` : "Krupier odkrywa karty…"}</p>
         )}
-        {!playing && mySeat && !dirty && (
-          <button type="button" className={mySeat.ready ? "spin-button spin-button-ready" : "spin-button"} onClick={ready} disabled={busy}>
-            {mySeat.ready ? "Gotowy ✓  (stuknij, żeby cofnąć)" : "Gotowy, rozdawaj"}
-          </button>
-        )}
       </section>
 
       {!playing && (
         <section className="casino-betting">
-          <div className="race-bet">
-            <span>
-              Stawka na rozdanie <strong>{amount}</strong>
-              {dirty || busy ? " (kładę…)" : ""}
-            </span>
-            <span className="race-bet-actions">
-              <button
-                type="button"
-                className="btn small"
-                disabled={amount === 0}
-                onClick={() => {
-                  setAmount(0);
-                  setDirty(true);
-                }}
-              >
-                Wstań
-              </button>
-              <button type="button" className="btn small primary" onClick={addChip}>
-                +{chip}
-              </button>
-            </span>
-          </div>
-          <div className="chip-picker" role="radiogroup" aria-label="Wartość żetonu">
-            {CHIPS.map(value => (
-              <button
-                type="button"
-                key={value}
-                role="radio"
-                aria-checked={chip === value}
-                className={chip === value ? `token token-${value} token-on` : `token token-${value}`}
-                onClick={() => setChip(value)}
-              >
-                <span>{value}</span>
-              </button>
-            ))}
-          </div>
+          <BetTray
+            left={myChips ? left : null}
+            stake={amount}
+            chip={chip}
+            onChip={setChip}
+            canUndo={canUndo}
+            onUndo={() => {
+              setError(null);
+              undo();
+            }}
+            onClear={() => {
+              setError(null);
+              place(0);
+            }}
+            locked={!state}
+          />
+          <BetSpot stake={amount} chip={chip} onPlace={addChip} locked={!state} lockedText="Wczytuję stół…" />
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          {(mySeat || amount > 0) && (
+            <ReadyButton ready={mySeat?.ready ?? false} dirty={dirty} disabled={busy} onClick={() => void ready()}>
+              Gotowy, rozdawaj
+            </ReadyButton>
+          )}
           <p className="hint hint-small">Każdy gra swoją ręką przeciw krupierowi. Rozdanie rusza, gdy wszyscy przy stole klikną „Gotowy”, a najpóźniej 15 s po pierwszym „Gotowy”. Kogo nie ma przy stole, za tego krupier stoi po 5 s.</p>
         </section>
       )}
-      {error && (
+      {playing && error && (
         <p className="form-error" role="alert">
           {error}
         </p>

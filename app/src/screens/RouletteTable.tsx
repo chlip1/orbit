@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { shortAmount } from "../bets";
 import type { Member } from "../model";
 import { initials, inkFor } from "../ui";
 import { colorOf } from "./RouletteWheel";
@@ -17,9 +18,6 @@ import {
 } from "./rouletteBets";
 
 export type PlacedBet = { memberId: string; bet: TableBet; amount: number; draft?: boolean; fresh?: boolean };
-
-const shortAmount = (amount: number) =>
-  amount >= 1000 ? `${(amount / 1000).toFixed(amount % 1000 === 0 ? 0 : 1)}k` : `${amount}`;
 
 const pct = (value: number) => `${value * 100}%`;
 

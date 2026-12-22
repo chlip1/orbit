@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "../design/Icon";
 import { useTableFeed } from "../live";
 import { api, errorMessage, type CasinoBet, type CasinoTable } from "../api";
+import { addStake, DEFAULT_CHIP, dropStake, sameStakes, totalOf, type Stakes } from "../bets";
+import { BetTray, MyBets, ReadyButton } from "../BetTray";
+import { formatChips } from "../chips";
 import { unlock } from "../sfx";
 import { useStore } from "../store";
-import { LobbyBanner, TablePresence } from "../TablePresence";
+import { LobbyBanner, GameTop } from "../TablePresence";
 import { Avatar, inkFor } from "../ui";
+import { useBets } from "../useBets";
 import { RouletteTable, type PlacedBet } from "./RouletteTable";
 import { colorOf, restingRotation, RouletteWheel, ORDER, SEGMENT, SPIN_MS } from "./RouletteWheel";
 import { betKey as keyOf, covers, describeBet as describe, oddsOf, type BetMode, type TableBet } from "./rouletteBets";
@@ -16,7 +20,8 @@ import { betKey as keyOf, covers, describeBet as describe, oddsOf, type BetMode,
  * six line oraz zewnętrzne.
  */
 
-const CHIPS = [10, 50, 100, 500];
+const NO_BETS: Stakes<CasinoBet> = new Map();
+const stakesOf = (bets: CasinoBet[]): Stakes<CasinoBet> => new Map(bets.map(bet => [keyOf(bet), bet]));
 
 const MODES: { id: BetMode; label: string; odds: string; hint: string; glyph: string }[] = [
   { id: "single", label: "Liczba", odds: "35:1", hint: "Stuknij pole, żeby postawić.", glyph: "-x----" },
@@ -48,9 +53,7 @@ function payoutOf(bet: CasinoBet, n: number): number {
 export function Casino({ scope, onBack }: { scope: string; onBack: () => void }) {
   const { me, memberById } = useStore();
   const [table, setTable] = useState<CasinoTable | null>(null);
-  const [draft, setDraft] = useState<Map<string, CasinoBet>>(new Map());
-  const [dirty, setDirty] = useState(false);
-  const [chip, setChip] = useState(CHIPS[1]!);
+  const [chip, setChip] = useState(DEFAULT_CHIP);
   const [mode, setMode] = useState<BetMode>("single");
   const [selected, setSelected] = useState<TableBet | null>(null);
   const [rotation, setRotation] = useState(0);
@@ -64,12 +67,15 @@ export function Casino({ scope, onBack }: { scope: string; onBack: () => void })
   const [outcome, setOutcome] = useState<{ spin: CasinoTable["spins"][number]; bets: CasinoBet[] } | null>(null);
   const knownChips = useRef<Set<string> | null>(null);
   const [freshChips, setFreshChips] = useState<Set<string>>(new Set());
-  const saveTimer = useRef(0);
-  const version = useRef(0);
   const busyTable = useRef(false);
   const wheelPanel = useRef<HTMLElement>(null);
-  const dirtyRef = useRef(false);
-  dirtyRef.current = dirty;
+  const { bets: draft, dirty, canUndo, settle, place, undo } = useBets<Stakes<CasinoBet>, CasinoTable>({
+    empty: NO_BETS,
+    same: sameStakes,
+    save: bets => api.placeBets(scope, [...bets.values()]),
+    onSaved: next => sync(next),
+    onError: cause => setError(errorMessage(cause)),
+  });
 
   const animateTo = useCallback((spin: CasinoTable["spins"][number]) => {
     const center = ORDER.indexOf(spin.number) * SEGMENT + SEGMENT / 2;
@@ -118,12 +124,9 @@ export function Casino({ scope, onBack }: { scope: string; onBack: () => void })
         seen.current = latest.id;
         animateTo(latest);
       }
-      if (!dirtyRef.current) {
-        const mine = next.bets.find(row => row.memberId === me?.id)?.bets ?? [];
-        setDraft(new Map(mine.map(bet => [keyOf(bet), bet])));
-      }
+      settle(stakesOf(myBets ?? []));
     },
-    [animateTo, me?.id],
+    [animateTo, me?.id, settle],
   );
 
   // co sekundę, gdy coś się dzieje (zakłady na stole albo kręci się koło), co 4 s przy pustym stole
@@ -139,43 +142,17 @@ export function Casino({ scope, onBack }: { scope: string; onBack: () => void })
 
   const myChips = table?.players.find(row => row.memberId === me?.id);
   const onTable = table?.bets.find(row => row.memberId === me?.id)?.total ?? 0;
-  const draftTotal = [...draft.values()].reduce((sum, bet) => sum + bet.amount, 0);
-  const available = (myChips?.balance ?? 0) + onTable;
+  const draftTotal = totalOf(draft);
+  const left = (myChips?.balance ?? 0) + onTable - draftTotal;
 
   function add(bet: TableBet) {
     if (spinning) return;
     setError(null);
-    if (draftTotal + chip > available) {
+    if (chip > left) {
       setError("Nie masz tylu żetonów.");
       return;
     }
-    setDraft(current => {
-      const next = new Map(current);
-      const existing = next.get(keyOf(bet));
-      next.set(keyOf(bet), { ...bet, amount: (existing?.amount ?? 0) + chip });
-      return next;
-    });
-    version.current += 1;
-    setDirty(true);
-  }
-
-  // każdy żeton od razu idzie na stół (pół sekundy po ostatnim stuknięciu), żeby inni widzieli go na żywo
-  useEffect(() => {
-    if (!dirty) return;
-    window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => void submit([...draft.values()]), 300);
-    return () => window.clearTimeout(saveTimer.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, dirty]);
-
-  function remove(key: string) {
-    setDraft(current => {
-      const next = new Map(current);
-      next.delete(key);
-      return next;
-    });
-    version.current += 1;
-    setDirty(true);
+    place(addStake(draft, keyOf(bet), { ...bet, amount: chip }));
   }
 
   function pick(bet: TableBet) {
@@ -185,27 +162,6 @@ export function Casino({ scope, onBack }: { scope: string; onBack: () => void })
       setError(null);
       setSelected(bet);
     }
-  }
-
-  async function submit(bets: CasinoBet[]) {
-    const sent = version.current;
-    setBusy(true);
-    setError(null);
-    try {
-      const next = await api.placeBets(scope, bets);
-      // jeśli w trakcie zapisu dołożono kolejne żetony, zostają w szkicu i pójdą następnym zapisem
-      if (version.current === sent) {
-        setDirty(false);
-        dirtyRef.current = false;
-      }
-      sync(next);
-    } catch (cause) {
-      setError(errorMessage(cause));
-      // nie udało się (np. za mało żetonów): wracamy do tego, co naprawdę leży na stole
-      setDirty(false);
-      dirtyRef.current = false;
-    }
-    setBusy(false);
   }
 
   async function toggleReady(next: boolean) {
@@ -242,12 +198,7 @@ export function Casino({ scope, onBack }: { scope: string; onBack: () => void })
 
   return (
     <div className="page page-game casino" onPointerDown={unlock}>
-      <button type="button" className="back" onClick={onBack}>
-        <Icon name="left" />
-        Gry
-      </button>
-
-      <TablePresence scope={scope} game="casino" present={present} ready={(table?.bets ?? []).filter(row => row.ready).map(row => row.memberId)} />
+      <GameTop onBack={onBack} scope={scope} game="casino" present={present} ready={(table?.bets ?? []).filter(row => row.ready).map(row => row.memberId)} />
 
       <LobbyBanner launchAt={table?.launchAt} now={table?.now} present={present} bettors={table?.bets ?? []} />
       <section className="board-panel casino-panel" ref={wheelPanel}>
@@ -255,7 +206,7 @@ export function Casino({ scope, onBack }: { scope: string; onBack: () => void })
           <h2>Kasyno</h2>
           <span className="casino-chips">
             <span className="token-mini" aria-hidden="true" />
-            {myChips?.balance ?? "…"}
+            {myChips ? formatChips(left) : "…"}
           </span>
         </div>
 
@@ -294,20 +245,23 @@ export function Casino({ scope, onBack }: { scope: string; onBack: () => void })
       </section>
 
       <section className="casino-betting">
-        <div className="chip-picker" role="radiogroup" aria-label="Wartość żetonu">
-          {CHIPS.map(value => (
-            <button
-              type="button"
-              key={value}
-              role="radio"
-              aria-checked={chip === value}
-              className={chip === value ? `token token-${value} token-on` : `token token-${value}`}
-              onClick={() => setChip(value)}
-            >
-              <span>{value}</span>
-            </button>
-          ))}
-        </div>
+        <BetTray
+          left={myChips ? left : null}
+          stake={draftTotal}
+          chip={chip}
+          onChip={setChip}
+          canUndo={canUndo}
+          onUndo={() => {
+            setError(null);
+            undo();
+          }}
+          onClear={() => {
+            setError(null);
+            setSelected(null);
+            place(NO_BETS);
+          }}
+          locked={spinning}
+        />
 
         <div className="bet-modes" role="radiogroup" aria-label="Rodzaj zakładu">
           {MODES.map(item => (
@@ -358,59 +312,15 @@ export function Casino({ scope, onBack }: { scope: string; onBack: () => void })
         )}
 
         {draft.size > 0 && (
-          <div className="my-bets">
-            <div className="my-bets-head">
-              <h3>Twoje zakłady</h3>
-              <strong>{draftTotal}</strong>
-              <button
-                type="button"
-                className="my-bets-clear"
-                disabled={busy || spinning}
-                onClick={() => {
-                  setDraft(new Map());
-                  setSelected(null);
-                  void submit([]);
-                }}
-              >
-                Zdejmij wszystko
-              </button>
-            </div>
-            <ul className="bet-list">
-              {[...draft.entries()].map(([key, bet]) => (
-                <li key={key}>
-                  <span>{describe(bet)}</span>
-                  <small>{oddsOf(bet)}</small>
-                  <strong>{bet.amount}</strong>
-                  <button type="button" className="bet-remove" aria-label={`Usuń zakład ${describe(bet)}`} onClick={() => remove(key)} disabled={spinning}>
-                    <Icon name="x" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <MyBets
+            total={draftTotal}
+            items={[...draft].map(([key, bet]) => ({ key, label: describe(bet), odds: oddsOf(bet), amount: bet.amount }))}
+            onRemove={key => place(dropStake(draft, key))}
+            locked={spinning}
+          />
         )}
 
-        {(onTable > 0 || draft.size > 0) && (
-          <button
-            type="button"
-            className={imReady && !dirty ? "spin-button spin-button-ready" : "spin-button"}
-            onClick={() => void toggleReady(!imReady)}
-            disabled={dirty || busy || spinning}
-            aria-pressed={imReady}
-          >
-            {dirty ? (
-              "Kładę na stół…"
-            ) : imReady ? (
-              <>
-                <Icon name="check" />
-                Gotowy
-                <small>stuknij, żeby cofnąć</small>
-              </>
-            ) : (
-              "Gotowy"
-            )}
-          </button>
-        )}
+        {(onTable > 0 || draft.size > 0) && <ReadyButton ready={imReady} dirty={dirty} disabled={busy || spinning} onClick={() => void toggleReady(!imReady)} />}
 
         {bettors.length > 0 && (
           <ul className="table-legend">
