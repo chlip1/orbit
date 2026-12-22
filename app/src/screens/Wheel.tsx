@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTableFeed } from "../live";
 import { api, errorMessage, type WheelSpin, type WheelState } from "../api";
+import { DEFAULT_CATEGORY } from "../model";
 import { parseMoney, formatMoney } from "../money";
 import { sfx, unlock } from "../sfx";
 import { useStore } from "../store";
@@ -162,7 +163,7 @@ export function Wheel({ scope, onBack }: { scope: string; onBack: () => void }) 
         scope,
         finalQuestion,
         participants,
-        bill && receiptKey ? { title: `${finalQuestion.replace("?", "")}: rachunek`, amountCents: billCents, receiptKey, category: "food" } : null,
+        bill && receiptKey ? { title: `${finalQuestion.replace("?", "")}: rachunek`, amountCents: billCents, receiptKey, category: DEFAULT_CATEGORY } : null,
       );
       sync(next);
       setBill(false);

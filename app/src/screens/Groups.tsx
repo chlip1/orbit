@@ -1,18 +1,16 @@
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import { Icon } from "../design/Icon";
-import { CREW_NAME, leadGroup, managedOnly, nextMove, type GroupSummary } from "../groups";
-import { formatMoney } from "../money";
+import { CREW_NAME, leadGroup, managedOnly, type GroupSummary } from "../groups";
 import { GAME_INFO } from "../gameInfo";
 import { gamesHref } from "../routes";
 import { lastGame, lastGroup } from "../seen";
 import { CrewSkeleton, NoCrew } from "../shell/CrewStates";
 import { useStore } from "../store";
 import type { Basket } from "../model";
-import { Amount, Avatar, Empty, MemberPicker, MoneyParts, peopleWord, SectionHead, Sheet } from "../ui";
-import { useContext } from "react";
-import { EditContext } from "./History";
-
+import { Amount, Avatar, Empty, MemberPicker, peopleWord, SectionHead, Sheet } from "../ui";
+import { BalanceCard } from "./Balance";
+import { EditContext } from "./EditContext";
 
 /** Nazwa grupy do wyświetlenia; null to grupa całej ekipy. */
 export function useGroupName() {
@@ -21,8 +19,6 @@ export function useGroupName() {
 }
 
 const standingWord = (cents: number) => (cents > 0 ? "należy ci się" : cents < 0 ? "wisisz" : "na zero");
-
-const VERB = (cents: number) => (cents < 0 ? "Wisisz" : cents > 0 ? "Należy ci się" : "Jesteś na zero");
 
 function NewsTag({ group }: { group: GroupSummary }) {
   if (group.attention + group.fresh === 0) return null;
@@ -34,66 +30,27 @@ function NewsTag({ group }: { group: GroupSummary }) {
   );
 }
 
-/** Ostatnio otwarta grupa na wierzchu Ekipy: saldo, moje przelewy i dodanie wydatku bez wchodzenia w grupę. */
+/** Ostatnio otwarta grupa na wierzchu Ekipy: saldo i rozliczenie bez wchodzenia w grupę. */
 function LeadGroup({ group, meId }: { group: GroupSummary; meId: string }) {
-  const { memberById } = useStore();
-  const { newExpense, settle } = useContext(EditContext);
-  const move = nextMove(group, meId);
-  const balance = group.standingCents;
-  const name = (id: string) => (id === meId ? "ty" : memberById.get(id)?.name ?? "ktoś");
-  const shown = group.mine.slice(0, 3);
   return (
-    <section className={`lead-group tone-${balance < 0 ? "neg" : balance > 0 ? "pos" : "zero"}`} aria-labelledby="lead-group-name">
-      <a className="lead-top" href={`#/g/${group.id}`}>
-        <span className="lead-name">
-          <b id="lead-group-name">{group.name}</b>
-          <NewsTag group={group} />
-        </span>
-        <span className="lead-open">
-          Otwórz <Icon name="right" />
-        </span>
-      </a>
-      <div className="lead-balance">
-        <p className="hero-verb">{VERB(balance)}</p>
-        <p className="lead-amount num">
-          <MoneyParts cents={balance} />
-        </p>
-      </div>
-      {shown.length > 0 ? (
-        <ul className="lead-moves">
-          {shown.map(transfer => {
-            const other = transfer.fromId === meId ? transfer.toId : transfer.fromId;
-            return (
-              <li key={`${transfer.fromId}-${transfer.toId}`}>
-                <Avatar member={memberById.get(other)} size={26} />
-                <span className="lead-pair">
-                  {transfer.fromId === meId ? "Ty" : name(transfer.fromId)} <Icon name="arrow" /> {name(transfer.toId)}
-                </span>
-                <b className={`num ${transfer.fromId === meId ? "neg" : "pos"}`}>{formatMoney(transfer.amountCents)}</b>
-              </li>
-            );
-          })}
-          {group.mine.length > shown.length && <li className="lead-more">i jeszcze {group.mine.length - shown.length}</li>}
-        </ul>
-      ) : (
-        <p className="lead-quiet">Nikt tu nikomu nic nie wisi.</p>
-      )}
-      <div className="lead-actions">
-        <button type="button" className="btn primary" onClick={() => newExpense(group.basketId)}>
-          <Icon name="plus" /> Wydatek
-        </button>
-        {move ? (
-          <button type="button" className="btn" onClick={() => settle(move.transfer)}>
-            {move.pay ? "Oddaję" : "Odebrane"}
-          </button>
-        ) : (
-          <a className="btn" href={`#/g/${group.id}/historia`}>
-            Historia
-          </a>
-        )}
-      </div>
+    <BalanceCard
+      group={group}
+      meId={meId}
+      labelledBy="lead-group-name"
+      head={
+        <a className="lead-top" href={`#/g/${group.id}`}>
+          <span className="lead-name">
+            <b id="lead-group-name">{group.name}</b>
+            <NewsTag group={group} />
+          </span>
+          <span className="lead-open">
+            Wydatki <Icon name="right" />
+          </span>
+        </a>
+      }
+    >
       <LeadGames groupId={group.id} />
-    </section>
+    </BalanceCard>
   );
 }
 

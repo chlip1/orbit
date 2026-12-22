@@ -1584,6 +1584,7 @@ textarea.input {
   transition: none !important;
 }
 
-.still .amount-display.editing .amount-value::after {
+.still .amount-display.editing .amount-value::after,
+.still .split-person.editing .split-amount span::after {
   animation: none !important;
 }

@@ -143,6 +143,8 @@ window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (/^\/blackjack\//.test(path)) return json({ ...table, version: 1, phase: "betting", shoeLeft: 300, shoeSize: 312, seats: [], dealer: [], dealerTotal: 0, turn: null, deadline: null, last: null });
   if (/^\/race\//.test(path)) return json({ ...table, runners: snapshot.members.slice(0, 4).map(member => member.id), races: [] });
   if (/^\/trip\//.test(path)) return json({ error: "no_trip" }, 404);
+  if (path === "/receipts" && method === "POST") return json({ uploadUrl: "/harness-upload", receiptKey: `media/receipts/${actor}/nowy.jpg` });
+  if (url === "/harness-upload") return new Response(null, { status: 200 });
   if (method !== "GET") return json({ error: "harness_read_only" }, 400);
   return json({ error: "no_route" }, 404);
 }) as typeof fetch;

@@ -159,8 +159,7 @@ export function leadGroup(groups: GroupSummary[], last: string | null): GroupSum
   return quickGroup(groups, last) ?? groups[0] ?? null;
 }
 
-/** Najbliższy ruch w grupie: moja spłata albo odbiór, o ile nie czeka już na potwierdzenie. */
-export function nextMove(group: GroupSummary, meId: string): { transfer: Transfer; pay: boolean } | null {
-  const open = group.mine.find(transfer => !group.pendingPairs.includes(pairKey(transfer.fromId, transfer.toId)));
-  return open ? { transfer: open, pay: open.fromId === meId } : null;
+/** My debts in the group that can be settled now, without the ones whose payment already waits for a confirmation. */
+export function openMoves(group: GroupSummary): Transfer[] {
+  return group.mine.filter(transfer => !group.pendingPairs.includes(pairKey(transfer.fromId, transfer.toId)));
 }

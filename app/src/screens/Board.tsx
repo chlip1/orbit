@@ -1,99 +1,18 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { api, errorMessage } from "../api";
 import { Icon } from "../design/Icon";
 import type { GroupSummary } from "../groups";
-import { counted, debtorRanking, type Transfer } from "../ledger";
+import { counted } from "../ledger";
 import { formatMoney } from "../money";
 import { useStore } from "../store";
 import { seenAt } from "../trust";
-import { Amount, Avatar, dayLabel, Empty, MoneyParts, peopleWord, Row, SectionHead } from "../ui";
+import { Avatar, daysWord, Empty, peopleWord, Row, SectionHead } from "../ui";
+import { BalanceCard, OtherDebts } from "./Balance";
+import { EditContext } from "./EditContext";
 import { GroupHeader } from "./GroupHeader";
-import { ActivityRow, EditContext } from "./History";
+import { ActivityList } from "./History";
 
-const transferKey = (transfer: Transfer) => `${transfer.basketId ?? "all"}-${transfer.fromId}-${transfer.toId}`;
-
-const VERB = (cents: number) => (cents < 0 ? "Wisisz" : cents > 0 ? "Należy ci się" : "Jesteś na zero");
-
-function CrewArc({ meId }: { meId: string }) {
-  const { snapshot, stats } = useStore();
-  const others = snapshot.members.filter(member => member.id !== meId).slice(0, 5);
-  if (others.length === 0) return null;
-  return (
-    <div className="crew-arc" aria-hidden="true">
-      <svg viewBox="0 0 100 50" preserveAspectRatio="none">
-        <path d="M8 50A42 40 0 0 1 92 50" />
-      </svg>
-      {others.map((member, index) => {
-        const angle = Math.PI + (others.length === 1 ? 0.5 : index / (others.length - 1)) * Math.PI;
-        const balance = stats.get(member.id)?.balanceCents ?? 0;
-        return (
-          <span key={member.id} className="node" style={{ left: `${50 + Math.cos(angle) * 40}%`, top: `${100 + Math.sin(angle) * 78}%` }}>
-            <Avatar member={member} size={36} />
-            <small className={`num ${balance < 0 ? "neg" : balance > 0 ? "pos" : ""}`}>{balance === 0 ? "0" : `${balance > 0 ? "+" : "−"}${formatMoney(balance).replace(" zł", "")}`}</small>
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
-function Hero({ onHistory, onAdd }: { onHistory: () => void; onAdd: () => void }) {
-  const { me, stats, transfers, memberById, snapshot } = useStore();
-  const { settle } = useContext(EditContext);
-  if (!me) return null;
-  const mine = stats.get(me.id);
-  const balance = mine?.balanceCents ?? 0;
-  const outgoing = transfers.filter(transfer => transfer.fromId === me.id);
-  const incoming = transfers.filter(transfer => transfer.toId === me.id);
-  const pending = (transfer: Transfer) =>
-    snapshot.payments.some(payment => payment.status === "pending" && payment.fromId === transfer.fromId && payment.toId === transfer.toId && (payment.basketId ?? null) === transfer.basketId);
-  const first = outgoing[0];
-  const name = (id: string) => memberById.get(id)?.name ?? "ktoś";
-  const hint = first
-    ? outgoing.length === 1
-      ? `${name(first.toId)} czeka na ${formatMoney(first.amountCents)}. Po spłacie jesteś na zero.`
-      : `Oddajesz ${outgoing.length} osobom, każdemu osobno.`
-    : incoming.length
-      ? incoming.length === 1
-        ? `${name(incoming[0]!.fromId)} odda ci ${formatMoney(incoming[0]!.amountCents)}.`
-        : `${incoming.length} osoby oddadzą ci razem ${formatMoney(incoming.reduce((sum, transfer) => sum + transfer.amountCents, 0))}.`
-      : "Nikomu nic nie wisisz i nikt nie wisi tobie.";
-  return (
-    <section className={`hero tone-${balance < 0 ? "neg" : balance > 0 ? "pos" : "zero"}`} aria-live="polite">
-      <CrewArc meId={me.id} />
-      <p className="hero-verb">{VERB(balance)}</p>
-      <p className="hero-amount num">
-        <MoneyParts cents={balance} />
-      </p>
-      {mine && mine.owesCents > 0 && mine.owedCents > 0 && (
-        <p className="hero-split">
-          Wiszą ci <b className="num">{formatMoney(mine.owedCents)}</b>, ty wisisz <b className="num">{formatMoney(mine.owesCents)}</b>
-        </p>
-      )}
-      <p className="hero-hint">{hint}</p>
-      <div className="hero-actions">
-        {first && !pending(first) ? (
-          <button type="button" className="btn primary" onClick={() => settle(first)}>
-            Oddaję
-          </button>
-        ) : incoming[0] && !pending(incoming[0]) ? (
-          <button type="button" className="btn primary" onClick={() => settle(incoming[0]!)}>
-            Odebrane
-          </button>
-        ) : (
-          <button type="button" className="btn primary" onClick={onAdd}>
-            <Icon name="plus" /> Wydatek
-          </button>
-        )}
-        <button type="button" className="btn ghost" onClick={onHistory}>
-          Historia
-        </button>
-      </div>
-    </section>
-  );
-}
-
-/** Ekran grupy: saldo, kto komu, wydatki i wszystko, co dotyczy tylko jej członków. */
+/** The group's expenses on one screen: who owes whom with the button to settle, then everything that was paid. */
 export function GroupScreen({ groups, onAdd }: { groups: GroupSummary[]; onAdd: () => void }) {
   const { me, transfers, snapshot, group, groupId, admin, stats } = useStore();
   const { editBasket } = useContext(EditContext);
@@ -104,22 +23,11 @@ export function GroupScreen({ groups, onAdd }: { groups: GroupSummary[]; onAdd: 
   }, [group]);
 
   const base = `#/g/${groupId}`;
+  const summary = groups.find(item => item.id === groupId);
   const empty = snapshot.expenses.length === 0 && snapshot.payments.length === 0;
-  const sorted = useMemo(() => [...transfers].sort((a, b) => Number(b.fromId === me?.id || b.toId === me?.id) - Number(a.fromId === me?.id || a.toId === me?.id)), [transfers, me]);
   const total = counted(snapshot).expenses.reduce((sum, expense) => sum + expense.amountCents, 0);
-  const recent = useMemo(
-    () =>
-      [
-        ...snapshot.expenses.map(value => ({ kind: "expense" as const, value })),
-        ...snapshot.payments.map(value => ({ kind: "payment" as const, value })),
-      ]
-        .sort((a, b) => b.value.date.localeCompare(a.value.date) || b.value.createdAt.localeCompare(a.value.createdAt))
-        .slice(0, 8),
-    [snapshot],
-  );
-  const days = [...new Set(recent.map(item => item.value.date))];
-  const debtorDays = debtorRanking(stats).find(row => row.memberId === me?.id)?.daysInDebt ?? 0;
   if (!me) return null;
+  const others = transfers.filter(transfer => transfer.fromId !== me.id && transfer.toId !== me.id);
 
   return (
     <div className="page page-wide group">
@@ -131,16 +39,12 @@ export function GroupScreen({ groups, onAdd }: { groups: GroupSummary[]; onAdd: 
             {peopleWord(snapshot.members.length)}
             {!empty && (
               <>
-                {" "}
-                · wydane <span className="num">{formatMoney(total)}</span>
+                , wydane razem <span className="num">{formatMoney(total)}</span>
               </>
             )}
-            {debtorDays > 0 && ` · wisisz od ${debtorDays} dni`}
           </>
         }
       />
-
-      <Inbox />
 
       {empty ? (
         <Empty
@@ -150,61 +54,33 @@ export function GroupScreen({ groups, onAdd }: { groups: GroupSummary[]; onAdd: 
               <Icon name="plus" /> Dodaj pierwszy wydatek
             </button>
           }
-        />
+        >
+          Kto zapłacił, wpisuje kwotę i zaznacza, kto się składa. Tu zobaczysz, kto komu ile wisi.
+        </Empty>
       ) : (
         <div className="cols">
           <div>
-            <Hero onHistory={() => (window.location.hash = `${base}/historia`)} onAdd={onAdd} />
-            <section className="sec">
-              <SectionHead title="Kto komu">
-                <span className="sec-meta">parami</span>
-              </SectionHead>
-              {sorted.length === 0 ? (
-                <div className="list">
-                  <p className="list-empty">Wszyscy są kwita.</p>
-                </div>
-              ) : (
-                <ul className="list settle">
-                  {sorted.map(transfer => (
-                    <TransferRow key={transferKey(transfer)} transfer={transfer} />
-                  ))}
-                </ul>
-              )}
-            </section>
+            {summary && (
+              <BalanceCard group={summary} meId={me.id} since={stats.get(me.id)?.daysInDebt ?? 0}>
+                <OtherDebts transfers={others} open={summary.mine.length === 0} />
+              </BalanceCard>
+            )}
+            <Inbox />
           </div>
           <div>
-            <section className="sec">
-              <SectionHead title="Wydatki">
-                <a className="link" href={`${base}/historia`}>
-                  Wszystkie
-                </a>
-              </SectionHead>
-              {days.map(day => (
-                <div key={day} className="day-group">
-                  <h3>{dayLabel(day)}</h3>
-                  <ul className="list expenses">
-                    {recent
-                      .filter(item => item.value.date === day)
-                      .map(item => (
-                        <ActivityRow key={item.value.id} item={item} />
-                      ))}
-                  </ul>
-                </div>
-              ))}
-            </section>
+            <ActivityList />
           </div>
         </div>
       )}
 
-      {(trip || (admin && group)) && (
-        <section className="sec">
-          <SectionHead title="Grupa" />
-          <div className="rows">
-            {trip && <Row icon="mountain" label="Plan wyjazdu" hint={trip.title} href={`${base}/plan`} end={<span className="num">{Math.max(0, Math.ceil((Date.parse(`${trip.from}T12:00:00`) - Date.now()) / 86_400_000))} dni</span>} />}
-            {admin && group && <Row icon="edit" label="Edytuj grupę" hint="nazwa i skład" onClick={() => editBasket(group)} />}
-          </div>
-        </section>
-      )}
+      <section className="sec">
+        <SectionHead title="Grupa" />
+        <div className="rows">
+          {trip && <Row icon="mountain" label="Plan wyjazdu" hint={trip.title} href={`${base}/plan`} end={<span className="num">{daysWord(Math.max(0, Math.ceil((Date.parse(`${trip.from}T12:00:00`) - Date.now()) / 86_400_000)))}</span>} />}
+          <Row icon="history" label="Dziennik zmian" hint="kto, co i kiedy" href={`${base}/historia`} />
+          {admin && group && <Row icon="edit" label="Edytuj grupę" hint="nazwa i skład" onClick={() => editBasket(group)} />}
+        </div>
+      </section>
     </div>
   );
 }
@@ -349,41 +225,5 @@ export function Inbox() {
         </p>
       )}
     </section>
-  );
-}
-
-function TransferRow({ transfer }: { transfer: Transfer }) {
-  const { me, memberById, snapshot } = useStore();
-  const { settle } = useContext(EditContext);
-  const from = memberById.get(transfer.fromId);
-  const to = memberById.get(transfer.toId);
-  const iPay = me?.id === transfer.fromId;
-  const iGet = me?.id === transfer.toId;
-  const waiting = snapshot.payments.find(
-    payment => payment.status === "pending" && payment.fromId === transfer.fromId && payment.toId === transfer.toId && (payment.basketId ?? null) === transfer.basketId,
-  );
-  return (
-    <li className={`list-row${iPay || iGet ? " mine" : ""}`}>
-      <span className="pair">
-        <Avatar member={from} size={30} />
-        <Icon name="arrow" />
-        <Avatar member={to} size={30} />
-      </span>
-      <span className="who">
-        <b>
-          {iPay ? "Ty" : from?.name} → {iGet ? "ty" : to?.name}
-        </b>
-        <Amount cents={transfer.amountCents} className={iPay || iGet ? "mine-amount" : "muted"} />
-      </span>
-      {waiting ? (
-        <span className="tag warn">{iGet ? "potwierdź" : "czeka"}</span>
-      ) : (
-        (iPay || iGet) && (
-          <button type="button" className={iPay ? "btn small primary" : "btn small"} onClick={() => settle(transfer)}>
-            {iPay ? "Oddaję" : "Odebrane"}
-          </button>
-        )
-      )}
-    </li>
   );
 }

@@ -27,3 +27,14 @@ export function splitEqually(totalCents: number, memberIds: string[]): { memberI
   const remainder = totalCents - base * memberIds.length;
   return memberIds.map((memberId, index) => ({ memberId, amountCents: base + (index < remainder ? 1 : 0) }));
 }
+
+/** Amount keypad: at most two decimals and seven digits before the comma. */
+export function pressKey(current: string, key: string): string {
+  if (key === "del") return current.slice(0, -1);
+  if (key === ",") return current.includes(",") ? current : `${current || "0"},`;
+  if (!/^\d$/.test(key)) return current;
+  const [whole = "", fraction] = current.split(",");
+  if (fraction !== undefined) return fraction.length >= 2 ? current : `${current}${key}`;
+  if (whole === "0") return key;
+  return whole.length >= 7 ? current : `${current}${key}`;
+}

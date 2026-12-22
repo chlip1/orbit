@@ -6,8 +6,7 @@ import { useStore } from "../store";
 import { GroupSwitcher } from "./Groups";
 
 export const GROUP_SECTIONS: { view: GroupSection; label: string; path: string }[] = [
-  { view: "board", label: "Saldo", path: "" },
-  { view: "history", label: "Wydatki", path: "/historia" },
+  { view: "board", label: "Wydatki", path: "" },
   { view: "games", label: "Gry", path: "/gry" },
   { view: "people", label: "Członkowie", path: "/ekipa" },
 ];

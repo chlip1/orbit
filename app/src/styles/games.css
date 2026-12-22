@@ -134,10 +134,6 @@
   margin: 0 auto;
 }
 
-.hero-verb {
-  color: var(--ink-2);
-}
-
 /* ───────── kasyno: ruletka na żetony ───────── */
 
 @keyframes entry-spin {

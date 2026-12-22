@@ -5,7 +5,7 @@ import { api, errorMessage } from "../api";
 import { ConfirmSheet } from "../day/Confirm";
 import { useStore } from "../store";
 import { Avatar } from "../ui";
-import { EditContext } from "./History";
+import { EditContext } from "./EditContext";
 
 /** Dane do logowania do wysłania znajomemu. Hasło jest startowe, pokazujemy je tylko raz, serwer go nie przechowuje. */
 function Credentials({ name, login, password }: { name: string; login: string; password: string }) {

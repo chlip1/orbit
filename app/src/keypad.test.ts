@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pressKey } from "./screens/ExpenseSheet";
-import { parseMoney } from "./money";
+import { parseMoney, pressKey } from "./money";
 
 const type = (keys: string) => [...keys].reduce((amount, key) => pressKey(amount, key === "<" ? "del" : key), "");
 

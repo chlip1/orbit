@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { api, errorMessage, uploadPhoto } from "./api";
 import type { LogEntry, Member } from "./model";
 import { formatMoney } from "./money";
@@ -175,18 +175,35 @@ export function LogList({ subjectId, limit }: { subjectId?: string; limit?: numb
 }
 
 /** Mały przycisk paragonu do jednego rzędu z datą: miniatura, gdy jest, aparat, gdy go brak. */
-export function CompactReceipt({ value, onChange, required }: { value: string | null; onChange: (key: string | null) => void; required: boolean }) {
-  const input = useRef<HTMLInputElement>(null);
+export function CompactReceipt({
+  value,
+  onChange,
+  required,
+  inputRef,
+  onBusy,
+  label = "paragon",
+}: {
+  value: string | null;
+  onChange: (key: string | null) => void;
+  required: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  onBusy?: (busy: boolean) => void;
+  label?: string;
+}) {
+  const own = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? own;
   const [state, setState] = useState<"idle" | "busy" | "error">("idle");
   async function pick(file: File | undefined) {
     if (!file) return;
     setState("busy");
+    onBusy?.(true);
     try {
       onChange(await uploadReceipt(file));
       setState("idle");
     } catch {
       setState("error");
     }
+    onBusy?.(false);
   }
   return (
     <>
@@ -197,7 +214,7 @@ export function CompactReceipt({ value, onChange, required }: { value: string | 
       >
         {value ? <img src={`/${value}`} alt="" /> : <Icon name="camera" />}
         <span className="receipt-compact-text">
-          <strong>{state === "busy" ? "Wgrywam…" : value ? "Paragon dodany" : "Dodaj paragon"}</strong>
+          <strong>{state === "busy" ? "Wgrywam…" : value ? "Zdjęcie dodane" : `Dodaj ${label}`}</strong>
           <small>{state === "error" ? "Nie udało się, spróbuj innego" : value ? "stuknij, żeby zmienić" : required ? "wymagany" : "opcjonalnie"}</small>
         </span>
       </button>

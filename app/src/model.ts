@@ -1,5 +1,4 @@
 import type { Category } from "@orbit/protocol";
-import type { IconName } from "./design/Icon";
 
 export type {
   Basket,
@@ -18,14 +17,5 @@ export type {
   Snapshot,
 } from "@orbit/protocol";
 
-export const CATEGORIES: { id: Category; label: string; icon: IconName }[] = [
-  { id: "food", label: "Jedzenie", icon: "food" },
-  { id: "drinks", label: "Picie", icon: "drink" },
-  { id: "transport", label: "Dojazd", icon: "car" },
-  { id: "stay", label: "Nocleg", icon: "bed" },
-  { id: "tickets", label: "Bilety", icon: "ticket" },
-  { id: "shopping", label: "Zakupy", icon: "cart" },
-  { id: "other", label: "Inne", icon: "receipt" },
-];
-
-export const categoryOf = (id: Category) => CATEGORIES.find(category => category.id === id) ?? CATEGORIES[6]!;
+/** The app no longer asks for a category; the API still stores one, so every new expense gets this value. */
+export const DEFAULT_CATEGORY: Category = "other";

@@ -1,29 +1,18 @@
-import { createContext, useContext, useState } from "react";
+import { useContext, useState } from "react";
 import { Icon } from "../design/Icon";
-import type { Transfer } from "../ledger";
-import { categoryOf, type Basket, type Expense, type Payment } from "../model";
-import { formatMoney } from "../money";
+import { CREW_NAME } from "../groups";
+import type { Expense, Payment } from "../model";
+import { formatMoney, formatMoneyShort } from "../money";
 import { useStore } from "../store";
 import { LogList } from "../trust";
-import type { GroupSummary } from "../groups";
-import { Avatar, dayLabel, monthLabel, Segment, SectionHead } from "../ui";
-import { GroupHeader } from "./GroupHeader";
+import { Amount, Avatar, BackLink, monthLabel } from "../ui";
+import { EditContext } from "./EditContext";
 
 type Item = { kind: "expense"; value: Expense } | { kind: "payment"; value: Payment };
 
-export const EditContext = createContext<{
-  editExpense: (expense: Expense) => void;
-  newExpense: (basketId: string | null) => void;
-  openPayment: (payment: Payment) => void;
-  editBasket: (basket: Basket | null) => void;
-  settle: (transfer: Transfer) => void;
-}>({
-  settle: () => {},
-  editExpense: () => {},
-  newExpense: () => {},
-  openPayment: () => {},
-  editBasket: () => {},
-});
+const PAGE = 40;
+
+const weekday = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("pl-PL", { weekday: "short" });
 
 function useItems(memberId?: string): Item[] {
   const { snapshot } = useStore();
@@ -40,60 +29,91 @@ function useItems(memberId?: string): Item[] {
     .sort((a, b) => b.value.date.localeCompare(a.value.date) || b.value.createdAt.localeCompare(a.value.createdAt));
 }
 
-export function ActivityList({ limit, memberId }: { limit?: number; memberId?: string }) {
-  const items = useItems(memberId).slice(0, limit);
-  if (items.length === 0)
+const spent = (items: Item[]) => items.reduce((sum, item) => sum + (item.kind === "expense" && item.value.disputes.length === 0 ? item.value.amountCents : 0), 0);
+
+/** Expenses and payments month by month; the day stands once, next to its first entry. */
+export function ActivityList({ memberId }: { memberId?: string }) {
+  const all = useItems(memberId);
+  const [shown, setShown] = useState(PAGE);
+  if (all.length === 0)
     return (
       <div className="list">
         <p className="list-empty">Jeszcze nic tu nie ma.</p>
       </div>
     );
+  const visible = all.slice(0, shown);
+  const months = [...new Set(visible.map(item => item.value.date.slice(0, 7)))];
   return (
-    <ul className="list expenses">
-      {items.map(item => (
-        <ActivityRow key={item.value.id} item={item} />
-      ))}
-    </ul>
+    <>
+      {months.map(month => {
+        const items = visible.filter(item => item.value.date.startsWith(month));
+        return (
+          <section key={month} className="month-group">
+            <div className="sec-head">
+              <h2>{monthLabel(`${month}-01`)}</h2>
+              <span className="sec-meta num">{formatMoney(spent(all.filter(item => item.value.date.startsWith(month))))}</span>
+            </div>
+            <ul className="list activity">
+              {items.map((item, index) => (
+                <ActivityRow key={item.value.id} item={item} first={items[index - 1]?.value.date !== item.value.date} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      {all.length > shown && (
+        <button type="button" className="btn wide more-activity" onClick={() => setShown(count => count + PAGE)}>
+          Pokaż starsze
+        </button>
+      )}
+    </>
   );
 }
 
-export function ActivityRow({ item }: { item: Item }) {
-  const { me, memberById, snapshot, groupId } = useStore();
-  const talk = snapshot.comments.filter(comment => comment.subjectId === item.value.id).length;
-  const group = item.value.basketId && !groupId ? snapshot.baskets.find(basket => basket.id === item.value.basketId)?.name : null;
+function DayMark({ date, first }: { date: string; first: boolean }) {
+  return (
+    <time className={`day-mark${first ? "" : " again"}`} dateTime={date}>
+      <b>{Number(date.slice(8))}</b>
+      <small>{weekday(date)}</small>
+    </time>
+  );
+}
+
+function Talk({ count }: { count: number }) {
+  return (
+    <span className="tag" aria-label={`Komentarze: ${count}`}>
+      <Icon name="comment" /> {count}
+    </span>
+  );
+}
+
+function ActivityRow({ item, first }: { item: Item; first: boolean }) {
+  const { me, memberById, snapshot } = useStore();
   const { editExpense, openPayment } = useContext(EditContext);
+  const talk = snapshot.comments.filter(comment => comment.subjectId === item.value.id).length;
   const nameOf = (id: string) => (id === me?.id ? "Ty" : memberById.get(id)?.name ?? "ktoś");
 
   if (item.kind === "payment") {
     const payment = item.value;
     return (
-      <li>
-        <button type="button" className="list-row expense" onClick={() => openPayment(payment)}>
-          <span className="cat cat-pay">
-            <Icon name="undo" />
-          </span>
-          <span className="ex-body">
+      <li className={first ? "new-day" : undefined}>
+        <button type="button" className="entry" onClick={() => openPayment(payment)}>
+          <DayMark date={payment.date} first={first} />
+          <span className="entry-main">
             <b>
-              {nameOf(payment.fromId)} → {nameOf(payment.toId)}
+              {nameOf(payment.fromId)} <Icon name="arrow" /> {nameOf(payment.toId)}
             </b>
-            <small>
-              spłata · {dayLabel(payment.date)}
-              {group && ` · ${group}`}
-            </small>
+            <small>spłata długu</small>
             {(payment.status !== "confirmed" || talk > 0) && (
-              <span className="ex-tags">
+              <span className="entry-tags">
                 {payment.status === "pending" && <span className="tag warn">czeka na potwierdzenie</span>}
                 {payment.status === "rejected" && <span className="tag neg">nie dotarło</span>}
-                {talk > 0 && (
-                  <span className="tag">
-                    <Icon name="comment" /> {talk}
-                  </span>
-                )}
+                {talk > 0 && <Talk count={talk} />}
               </span>
             )}
           </span>
-          <span className="ex-amt">
-            <b className={`num${payment.status === "rejected" ? " struck" : payment.status === "pending" ? " muted" : " pos"}`}>{formatMoney(payment.amountCents)}</b>
+          <span className="entry-side">
+            <span className={`num${payment.status === "rejected" ? " struck" : " muted"}`}>{formatMoney(payment.amountCents)}</span>
           </span>
         </button>
       </li>
@@ -101,112 +121,58 @@ export function ActivityRow({ item }: { item: Item }) {
   }
 
   const expense = item.value;
-  const myShare = me ? expense.shares.find(share => share.memberId === me.id)?.amountCents ?? 0 : 0;
-  const category = categoryOf(expense.category);
+  const mine = expense.payerId === me?.id;
+  const share = expense.shares.find(entry => entry.memberId === me?.id)?.amountCents ?? 0;
+  const effect = mine ? expense.amountCents - share : -share;
   const disputed = expense.disputes.length > 0;
   return (
-    <li>
-      <button type="button" className="list-row expense" onClick={() => editExpense(expense)}>
-        <span className="cat">
-          <Icon name={category.icon} />
-        </span>
-        <span className="ex-body">
+    <li className={first ? "new-day" : undefined}>
+      <button type="button" className="entry" onClick={() => editExpense(expense)}>
+        <DayMark date={expense.date} first={first} />
+        <span className="entry-main">
           <b>{expense.title}</b>
-          <small>
-            {expense.payerId === me?.id ? "Ty płacisz" : `płaci ${nameOf(expense.payerId)}`} · {expense.shares.length} os. · {dayLabel(expense.date)}
-            {group && ` · ${group}`}
+          <small className="entry-payer">
+            <Avatar member={memberById.get(expense.payerId)} size={18} />
+            <span>
+              {mine ? "Ty płacisz" : `${nameOf(expense.payerId)} płaci`} <span className="num">{formatMoneyShort(expense.amountCents)}</span>
+            </span>
           </small>
           {(disputed || !expense.receiptKey || talk > 0) && (
-            <span className="ex-tags">
+            <span className="entry-tags">
               {disputed && <span className="tag neg">zakwestionowany</span>}
-              {!expense.receiptKey && <span className="tag">bez dowodu</span>}
-              {talk > 0 && (
-                <span className="tag">
-                  <Icon name="comment" /> {talk}
-                </span>
-              )}
+              {!expense.receiptKey && <span className="tag">bez paragonu</span>}
+              {talk > 0 && <Talk count={talk} />}
             </span>
           )}
         </span>
-        <span className="ex-amt">
-          <b className={`num${disputed ? " struck" : ""}`}>{formatMoney(expense.amountCents)}</b>
-          {myShare > 0 && expense.payerId !== me?.id && <small className="num">twoje {formatMoney(myShare)}</small>}
+        <span className="entry-side">
+          {effect === 0 ? (
+            <small>{mine ? "tylko twoje" : "bez ciebie"}</small>
+          ) : (
+            <>
+              {disputed ? <span className="num struck">{formatMoney(effect)}</span> : <Amount cents={effect} sign />}
+              <small>{disputed ? "nie liczy się" : mine ? "za innych" : "twoja część"}</small>
+            </>
+          )}
         </span>
       </button>
     </li>
   );
 }
 
-export function History({ groups }: { groups: GroupSummary[] }) {
-  const { snapshot, memberById, me } = useStore();
-  const [filter, setFilter] = useState<string>("");
-  const [mode, setMode] = useState<"items" | "log">("items");
-  const items = useItems(filter || undefined);
-  const months = new Map<string, Item[]>();
-  for (const item of items) {
-    const key = item.value.date.slice(0, 7);
-    months.set(key, [...(months.get(key) ?? []), item]);
-  }
-  const total = snapshot.expenses.reduce((sum, expense) => sum + expense.amountCents, 0);
-
+/** The change log of the group; the expenses themselves live on the group screen. */
+export function History() {
+  const { group, groupId } = useStore();
   return (
     <div className="page">
-      <GroupHeader
-        view="history"
-        groups={groups}
-        meta={
-          <>
-            Razem <span className="num">{formatMoney(total)}</span> w {snapshot.expenses.length} wydatkach
-          </>
-        }
-      />
-      <Segment
-        className="history-seg"
-        label="Widok historii"
-        value={mode}
-        onChange={setMode}
-        options={[
-          ["items", "Wydatki i spłaty"],
-          ["log", "Dziennik zmian"],
-        ]}
-      />
-      {mode === "log" ? (
-        <section className="sec">
-          <p className="sec-lede">Każda zmiana zostaje tu na zawsze: kto, co i kiedy. Nikt nie może tego wyczyścić.</p>
-          <LogList />
-        </section>
-      ) : (
-        <>
-          <div className="chips history-people" role="radiogroup" aria-label="Pokaż">
-            <button type="button" role="radio" aria-checked={!filter} className={!filter ? "chip on" : "chip"} onClick={() => setFilter("")}>
-              Wszyscy
-            </button>
-            {snapshot.members.map(member => (
-              <button type="button" key={member.id} role="radio" aria-checked={filter === member.id} className={filter === member.id ? "chip on" : "chip"} onClick={() => setFilter(member.id)}>
-                <Avatar member={memberById.get(member.id)} size={22} />
-                {member.id === me?.id ? "Ty" : member.name}
-              </button>
-            ))}
-          </div>
-          {items.length === 0 && (
-            <div className="list sec">
-              <p className="list-empty">Jeszcze nic tu nie ma.</p>
-            </div>
-          )}
-          {[...months].map(([month, monthItems]) => (
-            <section key={month} className="sec">
-              <SectionHead title={monthLabel(`${month}-01`)}>
-                <span className="sec-meta num">{formatMoney(monthItems.reduce((sum, item) => sum + (item.kind === "expense" ? item.value.amountCents : 0), 0))}</span>
-              </SectionHead>
-              <ul className="list expenses">
-                {monthItems.map(item => (
-                  <ActivityRow key={item.value.id} item={item} />
-                ))}
-              </ul>
-            </section>
-          ))}
-        </>
-      )}
+      <BackLink href={`#/g/${groupId}`} label={group?.name ?? CREW_NAME} />
+      <header className="page-head">
+        <h1>Dziennik zmian</h1>
+        <p className="lead">Kto, co i kiedy. Wpisów nie da się zmienić ani usunąć.</p>
+      </header>
+      <section className="sec">
+        <LogList />
+      </section>
     </div>
   );
 }
