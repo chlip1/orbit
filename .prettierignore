@@ -18,3 +18,4 @@ app/src/
 app/harness/
 app/tools/
 design/
+.release-please-manifest.json
