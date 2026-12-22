@@ -144,7 +144,7 @@ window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (journalPayloads[path] && method === "GET") return json(journalPayloads[path]!());
   if (method !== "GET" && query.get("savefail") === "1" && isJournalPath(path)) throw new TypeError("Failed to fetch");
-  const reply = mocked(method, path, init?.body ? JSON.parse(String(init.body)) : {});
+  const reply = isJournalPath(path) ? mocked(method, path, init?.body ? JSON.parse(String(init.body)) : {}) : null;
   if (reply) return reply.status === 204 ? new Response(null, { status: 204 }) : json(reply.body, reply.status);
   if (/^\/casino\/[^/]+\/grant$/.test(path) && method === "POST") {
     const { memberId, amount } = JSON.parse(String(init?.body ?? "{}")) as { memberId: string; amount: number };
