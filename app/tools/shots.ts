@@ -24,6 +24,7 @@ const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const site = join(root, "dist-harness");
 const out = resolve(root, process.env.ENGINE === "webkit" ? "../design/shots/app-webkit" : "../design/shots/app");
 const [only] = process.argv.slice(2);
+const WORKERS = 4;
 const engine = process.env.ENGINE === "webkit" ? webkit : chromium;
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
@@ -74,9 +75,21 @@ const SCREENS: Screen[] = [
   { name: "dzien-jutro", hash: "/dzien/plan", steps: [{ click: ".wa-day:nth-child(3) .wa-head" }] },
   { name: "dzien-poludnie", hash: "/dzien", query: "clock=11:30" },
   { name: "dzien-wieczor", hash: "/dzien", query: "clock=21:10", scroll: 330 },
-  { name: "dzien-co-dodac", hash: "/dzien", steps: [{ fill: [".capture-field input", "jutro 9 spotkanie z Elą"] }] },
-  { name: "dzien-co-dodac-popraw", hash: "/dzien", steps: [{ fill: [".capture-field input", "jutro 9 spotkanie z Elą"] }, { click: ".capture-kinds button:first-of-type" }] },
-  { name: "dzien-co-dodac-nawyk", hash: "/dzien", steps: [{ fill: [".capture-field input", "w dni robocze joga"] }] },
+  { name: "dzien-nowe-zadanie", hash: "/dzien", steps: [{ click: ".tab-add" }, { click: ".kinds li:nth-child(1) .kind" }] },
+  { name: "dzien-nowy-nawyk", hash: "/dzien", steps: [{ click: ".tab-add" }, { click: ".kinds li:nth-child(2) .kind" }] },
+  { name: "dzien-nowe-wydarzenie", hash: "/dzien", steps: [{ click: ".tab-add" }, { click: ".kinds li:nth-child(4) .kind" }] },
+  { name: "dzien-nowa-notatka", hash: "/dzien/notatki/nowa" },
+  { name: "dzien-notatka", hash: "/dzien/notatki/n2" },
+  { name: "dzien-notatka-podglad", hash: "/dzien/notatki/n2", steps: [{ click: ".note-date .link" }] },
+  { name: "dzien-notatka-iphone", hash: "/dzien/notatki/n2", query: "safe=1" },
+  { name: "dzien-notatka-blad", hash: "/dzien/notatki/n2", query: "savefail=1", steps: [{ fill: [".note-grow textarea", "Rozmowa o wdrożeniu."], pause: 1200 }] },
+  { name: "dzien-edycja-zadania", hash: "/dzien", steps: [{ click: "[aria-labelledby=sec-todos] .item:nth-child(1) .item-open" }] },
+  { name: "dzien-edycja-nawyku", hash: "/dzien", steps: [{ click: "[aria-labelledby=sec-habits] .item:nth-child(3) .item-open" }] },
+  { name: "dzien-edycja-nawyku-320", hash: "/dzien", width: 320, height: 568, steps: [{ click: "[aria-labelledby=sec-habits] .item:nth-child(3) .item-open" }] },
+  { name: "dzien-usun-nawyk", hash: "/dzien", steps: [{ click: "[aria-labelledby=sec-habits] .item:nth-child(3) .item-open" }, { click: ".sheet .btn.danger" }] },
+  { name: "dzien-odhaczone", hash: "/dzien", steps: [{ click: "[aria-labelledby=sec-habits] .item:nth-child(2) .check", pause: 500 }] },
+  { name: "dzien-usuniete", hash: "/dzien", steps: [{ click: "[aria-labelledby=sec-todos] .item:nth-child(2) .item-open" }, { click: ".sheet .btn.danger", pause: 500 }] },
+  { name: "dzien-320", hash: "/dzien", width: 320, height: 568 },
   { name: "dzien-przewiniecie", hash: "/dzien", scroll: 560 },
   { name: "ekipa-grupy", hash: "/ekipa" },
   { name: "ekipa-wybor-grupy", hash: "/ekipa", query: "last=none", steps: [{ click: ".tab-add" }] },
@@ -138,6 +151,8 @@ const SCREENS: Screen[] = [
   { name: "ladowanie-ekipa", hash: "/ekipa", query: "mode=loading" },
   { name: "offline", hash: "/ekipa", query: "mode=offline" },
   { name: "desktop-dzien", hash: "/dzien", width: 1280, height: 800 },
+  { name: "desktop-dzien-notatka", hash: "/dzien/notatki/n2", width: 1280, height: 800 },
+  { name: "desktop-dzien-plan", hash: "/dzien/plan", width: 1280, height: 800 },
   { name: "desktop-grupa", hash: "/g/b-narty", width: 1280, height: 800 },
   { name: "desktop-ekipa", hash: "/ekipa", width: 1280, height: 800 },
   { name: "desktop-gry", hash: "/g/b-narty/gry", query: "admin=1", width: 1280, height: 800 },
@@ -176,10 +191,12 @@ async function tapEach(page: Page, selector: string): Promise<string[]> {
 
 await mkdir(out, { recursive: true });
 const browser = await engine.launch();
-const audits: string[] = [];
-for (const screen of SCREENS) {
-  if (only && !screen.name.startsWith(only)) continue;
-  for (const theme of ["light", "dark"] as const) {
+const audits = new Map<string, string>();
+const jobs = SCREENS.filter(screen => !only || only.split(",").some(prefix => screen.name.startsWith(prefix))).flatMap(screen => (["light", "dark"] as const).map(theme => ({ screen, theme })));
+const order = jobs.map(({ screen, theme }) => `${screen.name}-${theme}`);
+const worker = async () => {
+  for (let job = jobs.shift(); job; job = jobs.shift()) {
+    const { screen, theme } = job;
     const context = await browser.newContext({ viewport: { width: screen.width ?? 390, height: screen.height ?? 844 }, deviceScaleFactor: 2, colorScheme: theme, hasTouch: screen.touch ?? false });
     const page = await context.newPage();
     const errors: string[] = [];
@@ -206,12 +223,13 @@ for (const screen of SCREENS) {
     if (theme === "light" && !screen.wait) {
       await page.waitForTimeout(1300);
       const audit = await page.evaluate(() => document.getElementById("audit")?.textContent ?? "");
-      audits.push(`## ${screen.name}\n${audit}${errors.length ? `\nERRORS\n  ${errors.join("\n  ")}` : ""}`);
-    } else if (errors.length) audits.push(`## ${screen.name} (${theme})\nERRORS\n  ${errors.join("\n  ")}`);
+      audits.set(`${screen.name}-${theme}`, `## ${screen.name}\n${audit}${errors.length ? `\nERRORS\n  ${errors.join("\n  ")}` : ""}`);
+    } else if (errors.length) audits.set(`${screen.name}-${theme}`, `## ${screen.name} (${theme})\nERRORS\n  ${errors.join("\n  ")}`);
     await context.close();
   }
-}
+};
+await Promise.all(Array.from({ length: WORKERS }, worker));
 await browser.close();
 server.close();
-await writeFile(join(out, `audit${only ? `-${only}` : ""}.txt`), `${audits.join("\n\n")}\n`);
+await writeFile(join(out, `audit${only ? `-${only.replaceAll(",", "-")}` : ""}.txt`), `${order.flatMap(key => audits.get(key) ?? []).join("\n\n")}\n`);
 console.log(`zrzuty: ${out}`);

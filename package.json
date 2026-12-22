@@ -26,6 +26,7 @@
     "smoke": "npm run smoke -w @orbit/backend",
     "harness": "npm run harness -w @orbit/app",
     "shots": "npm run harness -w @orbit/app && npm run shots -w @orbit/app",
+    "flows": "npm run harness -w @orbit/app && npm run flows -w @orbit/app",
     "env": "tsx scripts/copy-env.ts",
     "deploy:web": "tsx scripts/publish.ts",
     "add-user": "tsx infra/add-user.ts",
