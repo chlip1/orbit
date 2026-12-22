@@ -223,9 +223,10 @@ describe("the bottom bar", () => {
     expect(bar("#/g/b-narty", true)).toContain('aria-label="Dodaj wydatek"');
   });
 
-  it("names the button on the crew tab and keeps a bare plus elsewhere", () => {
-    expect(bar("#/g/b-narty")).toContain('class="add-word">Wydatek<');
-    expect(bar("#/dzien")).not.toContain("add-word");
+  it("shows the same bare plus on the crew tab and on the day", () => {
+    const plus = (hash: string) => bar(hash).match(/<button.*<\/button>/)?.[0];
+    expect(plus("#/g/b-narty")).toContain('class="tab-add" aria-label="Dodaj wydatek"');
+    expect(plus("#/g/b-narty")).toBe(plus("#/dzien"));
   });
 });
 

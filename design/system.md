@@ -18,8 +18,8 @@ Cztery zakładki i jeden przycisk dodawania. Zamiast dwóch aplikacji z przełą
 - **„+” na środku paska jest kontekstowy**: w Ekipie otwiera od razu arkusz wydatku, w Dniu pyta „Co dodać?”
   (zadanie, nawyk, notatka, wydarzenie, cel tygodnia); rodzaj zawsze wybiera człowiek.
 - Ekipa pokazuje na wierzchu ostatnio otwartą grupę (saldo, moje długi i „Rozlicz się”
-  bez wchodzenia w grupę), pod nią pozostałe grupy. W Ekipie „+” jest podpisany „Wydatek” i to jedyny przycisk
-  dodania; bez otwartej grupy dodaje do ostatniej. Grupa ma jeden ekran wydatków: rozliczenie, potem lista miesiącami.
+  bez wchodzenia w grupę), pod nią pozostałe grupy. W Ekipie „+” wygląda tak samo jak w Dniu i to jedyny przycisk
+  dodania wydatku; bez otwartej grupy dodaje do ostatniej. Grupa ma jeden ekran wydatków: rozliczenie, potem lista miesiącami.
   Gry otwierają gry ostatniej grupy z „Zagraj dalej” dla ostatniej gry. Zmiana grupy z nagłówka („Narty · Białka ▾”).
 - Statystyki i treningi wędrują do *Ty* — to przeglądy, nie czynności poranka.
 - Desktop (≥ 900 px): pasek staje się lewą szyną z logo i przyciskiem „Dodaj”, Dzień i Ekipa układają
@@ -30,7 +30,7 @@ Cztery zakładki i jeden przycisk dodawania. Zamiast dwóch aplikacji z przełą
 | Scenariusz | Ścieżka | Dotknięcia |
 |---|---|---|
 | Rano odhaczam nawyk | otwórz → Dzień jest domyślny → dotknij nawyku | **1** (bez intro: intro pomijalne dotknięciem, nie blokuje) |
-| Płacę za kawę na wyjeździe | „+ Wydatek” → kwota na własnej klawiaturze → za co → paragon → „Dodaj” | **4–7** (płacący = ja, podział = wszyscy domyślnie) |
+| Płacę za kawę na wyjeździe | „+” → kwota na własnej klawiaturze → za co → paragon → „Dodaj” | **4–7** (płacący = ja, podział = wszyscy domyślnie) |
 | Kto komu wisi | Ekipa → saldo i „kto komu” na pierwszym ekranie, uproszczone przelewy | **1** |
 | Oddaję dług | Ekipa → „Rozlicz się” albo wiersz osoby → „Oddaję” | **2** + potwierdzenie |
 | Zadanie na jutro | „+” → Zadanie → „Jutro” → „Dodaj zadanie” | **4** + pisanie |

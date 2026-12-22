@@ -2138,38 +2138,11 @@
   }
 }
 
-/* ───────── przycisk dodania w Ekipie i wysoki arkusz wydatku na telefonie ───────── */
+/* ───────── wysoki arkusz wydatku na telefonie ───────── */
 
 @media (max-width: 899px) {
-  .tabbar:has(.tab-add-expense) {
-    right: calc(14px + var(--safe-right) + 126px + 10px);
-  }
-
-  .tab-add-expense {
-    right: -136px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    width: 126px;
-    border-radius: 33px;
-    font-size: 16px;
-    font-weight: 650;
-  }
-
-  .tab-add-expense .ic {
-    width: 22px;
-    height: 22px;
-  }
-
   .sheet:has(.expense-form) {
     height: calc(100dvh - var(--safe-top) - 12px);
-  }
-}
-
-@media (min-width: 900px) {
-  .add-word {
-    display: none;
   }
 }
 
