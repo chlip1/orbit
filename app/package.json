@@ -1,0 +1,32 @@
+{
+  "name": "@orbit/app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "harness": "vite build --config vite.harness.config.ts",
+    "shots": "tsx tools/shots.ts",
+    "icons": "tsx tools/icons.ts"
+  },
+  "dependencies": {
+    "marked": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@orbit/protocol": "*",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "esbuild": "^0.28.2",
+    "playwright": "1.66.0",
+    "typescript": "^5.6.0",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "orbit-design",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "shots:current": "node tools/shoot-current.mjs",
+    "shots:directions": "node tools/shoot-directions.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

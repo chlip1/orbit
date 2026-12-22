@@ -1,0 +1,67 @@
+name: Bug report
+description: Something in Orbit does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. A short, reproducible report gets fixed fastest.
+
+        **Do not paste** passwords, tokens, real expenses, journal entries or screenshots with somebody's data.
+        Use the harness with made-up data (`npm run harness`) for screenshots. A security problem goes through the
+        [security policy](https://github.com/chlip1/orbit/blob/main/SECURITY.md), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      placeholder: After I add an expense in the „Narty” group, the balance on the Ekipa tab stays the same.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: In the harness if you can, e.g. `app.html?theme=dark#/g/b-narty`.
+      placeholder: |
+        1. Open Ekipa
+        2. Tap „+” and add 84,50 zł
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - Dzień (journal)
+        - Ekipa (expenses, payments, groups)
+        - Gry
+        - Ty (profile, statistics, workouts, admin)
+        - Sign-in and accounts
+        - Install, offline, service worker
+        - Backend or API
+        - Infrastructure or deployment
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: A release, or the output of `git rev-parse --short HEAD`
+      placeholder: v2.0.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 15, iOS 26.1, installed on the home screen
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots with made-up data, the browser console, what you already tried.

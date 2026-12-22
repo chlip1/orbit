@@ -1,0 +1,20 @@
+{
+  "region": "eu-central-1",
+  "profile": "default",
+  "sources": {
+    "ledger": {
+      "table": "rozlicz-ledger",
+      "userPool": "eu-central-1_LedgerPoolId",
+      "mediaBucket": "rozlicz-media-<account-id>"
+    },
+    "journal": {
+      "table": "odhacz-journal",
+      "userPool": "eu-central-1_JournalPoolId"
+    }
+  },
+  "target": {
+    "table": "orbit-data",
+    "userPool": "eu-central-1_OrbitPoolId",
+    "mediaBucket": "orbit-media-<account-id>"
+  }
+}

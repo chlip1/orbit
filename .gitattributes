@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.zip binary
+
+docs/** linguist-documentation
+design/** linguist-documentation
+package-lock.json linguist-generated

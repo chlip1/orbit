@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "verbatimModuleSyntax": true,
+    "noUnusedLocals": true
+  },
+  "include": ["scripts/**/*.ts", "infra/**/*.ts"]
+}

@@ -1,0 +1,48 @@
+{
+  "name": "orbit",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Your day and the crew's shared bills, in one app with one sign-in.",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "shared/*",
+    "backend",
+    "app"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm test --workspaces --if-present",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
+    "commitlint": "commitlint --from origin/main",
+    "build": "npm run build -w @orbit/backend && npm run build -w @orbit/app",
+    "smoke": "npm run smoke -w @orbit/backend",
+    "harness": "npm run harness -w @orbit/app",
+    "shots": "npm run harness -w @orbit/app && npm run shots -w @orbit/app",
+    "env": "tsx scripts/copy-env.ts",
+    "deploy:web": "tsx scripts/publish.ts",
+    "add-user": "tsx infra/add-user.ts",
+    "reset-password": "tsx infra/reset-password.ts"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "eslint-plugin-import-x": "^4.20.4",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

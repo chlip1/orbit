@@ -1,0 +1,10 @@
+{
+  "ledger": {
+    "old-login": "new-login",
+    "test-account": null
+  },
+  "journal": {
+    "old-login@example.com": "new-login",
+    "00000000-0000-0000-0000-000000000000": null
+  }
+}
