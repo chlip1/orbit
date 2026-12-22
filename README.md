@@ -53,7 +53,7 @@ admin; there is no public sign-up.
 | Tab       | What it does                                                                                                                                                                                                                                                 |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Dzień** | The private journal of one day: the day orbit (habits as moons), a week strip, and separate sections for habits, tasks and notes. One tap ticks, a tap on the name edits, everything can be undone, notes save themselves. The calendar opens from the date. |
-| **Ekipa** | Shared expenses in separate groups („Cała ekipa”, a ski trip, a flat): my balance in each group, who owes whom, the expenses, comments, a change log and a trip plan.                                                                                        |
+| **Ekipa** | Shared expenses in separate groups („Cała ekipa”, a ski trip, a flat): one screen per group with who owes whom, the button that settles it and every expense, then comments, a change log and a trip plan.                                                   |
 | **Gry**   | Wheel of fortune, roulette, rocket, blackjack and a race, played live on the group's chips. The wheel can decide who pays the bill.                                                                                                                          |
 | **Ty**    | Profile and photo, statistics, workouts, theme (light, dark, auto), sounds, password, install on the home screen, and the admin panel.                                                                                                                       |
 
@@ -164,7 +164,7 @@ grupy tu nie ma” (`scopeSnapshot()` in `app/src/groups.ts`). What the app prot
 - Każdy, kto ma udział w wydatku, może go zakwestionować. Zakwestionowany wydatek nie liczy się do sald. Poprawka płatnika zdejmuje sprzeciwy.
 - Spłata wpisana przez dłużnika czeka na potwierdzenie odbiorcy i do tego czasu nie zmienia sald. Spłata wpisana przez odbiorcę liczy się od razu.
 - Potwierdzonej spłaty odbiorca nie może usunąć. Cofnąć ją może tylko dłużnik, bo to podnosi wyłącznie jego dług.
-- Każda zmiana trafia do dziennika (`LOG#`), który API tylko dopisuje. W apce: Historia → Dziennik zmian.
+- Każda zmiana trafia do dziennika (`LOG#`), który API tylko dopisuje. W apce: grupa → Dziennik zmian.
 - Kwoty są w całych groszach. Udziały muszą sumować się dokładnie do kwoty; pilnuje tego serwer.
 
 ### Grupy i długi

@@ -17,8 +17,9 @@ Cztery zakładki i jeden przycisk dodawania. Zamiast dwóch aplikacji z przełą
 
 - **„+” na środku paska jest kontekstowy**: w Ekipie otwiera od razu arkusz wydatku, w Dniu pyta „Co dodać?”
   (zadanie, nawyk, notatka, wydarzenie, cel tygodnia); rodzaj zawsze wybiera człowiek.
-- Ekipa pokazuje na wierzchu ostatnio otwartą grupę (saldo, moje przelewy, „Wydatek” i „Oddaję”
-  bez wchodzenia w grupę), pod nią pozostałe grupy. „+” bez otwartej grupy dodaje do ostatniej.
+- Ekipa pokazuje na wierzchu ostatnio otwartą grupę (saldo, moje długi i „Rozlicz się”
+  bez wchodzenia w grupę), pod nią pozostałe grupy. W Ekipie „+” jest podpisany „Wydatek” i to jedyny przycisk
+  dodania; bez otwartej grupy dodaje do ostatniej. Grupa ma jeden ekran wydatków: rozliczenie, potem lista miesiącami.
   Gry otwierają gry ostatniej grupy z „Zagraj dalej” dla ostatniej gry. Zmiana grupy z nagłówka („Narty · Białka ▾”).
 - Statystyki i treningi wędrują do *Ty* — to przeglądy, nie czynności poranka.
 - Desktop (≥ 900 px): pasek staje się lewą szyną z logo i przyciskiem „Dodaj”, Dzień i Ekipa układają
@@ -29,9 +30,9 @@ Cztery zakładki i jeden przycisk dodawania. Zamiast dwóch aplikacji z przełą
 | Scenariusz | Ścieżka | Dotknięcia |
 |---|---|---|
 | Rano odhaczam nawyk | otwórz → Dzień jest domyślny → dotknij nawyku | **1** (bez intro: intro pomijalne dotknięciem, nie blokuje) |
-| Płacę za kawę na wyjeździe | „+” → kwota na własnej klawiaturze → kategoria → „Dodaj” | **4–7** (płacący = ja, podział = wszyscy domyślnie) |
+| Płacę za kawę na wyjeździe | „+ Wydatek” → kwota na własnej klawiaturze → za co → paragon → „Dodaj” | **4–7** (płacący = ja, podział = wszyscy domyślnie) |
 | Kto komu wisi | Ekipa → saldo i „kto komu” na pierwszym ekranie, uproszczone przelewy | **1** |
-| Oddaję dług | Ekipa → „Oddaję” przy swoim wierszu | **2** + potwierdzenie |
+| Oddaję dług | Ekipa → „Rozlicz się” albo wiersz osoby → „Oddaję” | **2** + potwierdzenie |
 | Zadanie na jutro | „+” → Zadanie → „Jutro” → „Dodaj zadanie” | **4** + pisanie |
 | Wczorajszy dzień | Dzień → wczoraj na pasku tygodnia | **1** |
 | Cały tydzień | Dzień → data w nagłówku → tydzień pod miesiącem | **1** |
@@ -87,7 +88,7 @@ Skala (px / waga dla kierunku Orbita; pozostałe w swoich plikach):
 
 - Własny zestaw liniowy 24 × 24 (`prototype/js/icons.js`, 35 ikon): okrągłe zakończenia, grubość
   z tokenu `--ic-w` (Papier 1,5, Orbita 1,75, Paczka 2). **Bez emoji** w interfejsie.
-- Kategorie wydatków mają ikony (jedzenie, paliwo, nocleg, zakupy, atrakcje, inne), nie emoji.
+- Wydatki nie mają kategorii w interfejsie (API zapisuje domyślną `other`); wiersz listy prowadzi dzień, nie ikona.
 - **Znak**: planeta z pierścieniem nachylonym o −18°, przednia część pierścienia przecina planetę
   (wycięcie kolorem tła), mały księżyc na przedniej części. Trzy kolory w trzech tokenach, wersja
   jednobarwna w `brand/mark-mono.svg`. Ikony aplikacji: `brand/icon-papier.svg`, `icon-orbita.svg`,
@@ -101,9 +102,9 @@ Skala (px / waga dla kierunku Orbita; pozostałe w swoich plikach):
 | Lista grupowana | jedna powierzchnia `--bg-2`, wiersze z podziałką; nigdy karta w karcie |
 | Odhaczenie | koło (nawyk) i zaokrąglony kwadrat (zadanie); stan „zrobione” animowany, cel dotyku ≥ 44 px |
 | Segment | motyw Jasny · Ciemny · Auto, powtarzanie w arkuszu wydarzenia (Dzień nie ma segmentów) |
-| Saldo (hero) | czasownik („Wisisz” / „Należy ci się” / „Jesteś na zero”), kwota, jedno zdanie co zrobić, 2 przyciski |
-| Kto komu | uproszczone przelewy; mój wiersz pierwszy i wyróżniony, akcja „Oddaję” / „Przypomnij” |
-| Arkusz wydatku | kwota na własnej klawiaturze (bez skakania klawiatury systemowej), kategoria, płaci, dzielimy, „Dodaj X zł” |
+| Rozliczenie | czasownik („Wisisz” / „Należy ci się” / „Jesteś na zero”), kwota, ja jako planeta i osoby, z którymi się rozliczam, jako księżyce, wiersz na osobę, jeden przycisk „Rozlicz się” |
+| Kto komu | moje długi parami w karcie rozliczenia, długi między innymi osobami zwinięte pod nimi |
+| Arkusz wydatku | kwota na własnej klawiaturze (bez skakania klawiatury systemowej), za co, data i paragon, jedna lista podziału z kwotą przy każdej osobie; dolny przycisk prowadzi do brakującego pola, na końcu „Dodaj X zł” |
 | Stan pusty | znak w wersji „pustej orbity” + jedno zdanie + konkretne propozycje (chipy) + jedna akcja |
 | Ładowanie | szkielety w kształcie docelowej treści, migotanie 1,4 s; brak pustego ekranu |
 | Offline | pasek pod nagłówkiem: „Bez sieci. Pokazuję ostatni znany stan…”, nie blokuje |
