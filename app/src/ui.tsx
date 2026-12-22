@@ -56,6 +56,27 @@ export function MoneyParts({ cents }: { cents: number }) {
 
 let openSheets = 0;
 
+const focused = () => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null));
+
+function useKeyboardInset(open: boolean) {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport) return;
+    const measure = () => {
+      const covered = viewport.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      document.documentElement.style.setProperty("--keyboard", `${Math.round(covered)}px`);
+    };
+    measure();
+    viewport.addEventListener("resize", measure);
+    viewport.addEventListener("scroll", measure);
+    return () => {
+      viewport.removeEventListener("resize", measure);
+      viewport.removeEventListener("scroll", measure);
+      document.documentElement.style.removeProperty("--keyboard");
+    };
+  }, [open]);
+}
+
 /** Arkusz od dołu (na desktopie pływający panel). Escape i tło zamykają, fokus wraca tam, skąd przyszedł. */
 export function Sheet({
   open = true,
@@ -65,10 +86,14 @@ export function Sheet({
   aside,
   footer,
   wide = false,
+  still = false,
   closeLabel = "Zamknij",
+  onDismiss,
 }: {
   open?: boolean;
   onClose: () => void;
+  onDismiss?: () => void;
+  still?: boolean;
   title: string;
   children: ReactNode;
   aside?: ReactNode;
@@ -79,28 +104,30 @@ export function Sheet({
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  const [previous] = useState(focused);
+  useKeyboardInset(open);
 
   useEffect(() => {
     if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close.current();
     };
     document.addEventListener("keydown", onKey);
     openSheets += 1;
     document.body.classList.add("locked");
-    panel.current?.focus({ preventScroll: true });
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("keydown", onKey);
       openSheets -= 1;
       if (openSheets === 0) document.body.classList.remove("locked");
-      previous?.focus?.({ preventScroll: true });
+      const active = document.activeElement;
+      if (!active || active === document.body) previous?.focus?.({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, previous]);
 
   if (!open) return null;
   return (
-    <div className="sheet-layer" onMouseDown={event => event.target === event.currentTarget && onClose()}>
+    <div className={`sheet-layer${still ? " sheet-still" : ""}`} onMouseDown={event => event.target === event.currentTarget && (onDismiss ?? onClose)()}>
       <div className={`sheet${wide ? " sheet-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
         <div className="grab" aria-hidden="true" />
         <div className="sheet-head">

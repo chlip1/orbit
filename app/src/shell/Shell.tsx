@@ -1,9 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useJournal } from "@/day/data";
-import { ADD_LABEL, AddSheet, addKindFor, type AddKind } from "@/day/AddSheet";
-import { DayScreen, HabitsScreen, TodosScreen } from "@/day/DayScreen";
+import { ADD_LABEL, AddSheet, type AddKind } from "@/day/AddSheet";
+import { CalendarScreen } from "@/day/Calendar";
+import { DayScreen } from "@/day/DayScreen";
+import { HabitsScreen } from "@/day/Habits";
+import { NotesScreen } from "@/day/Notes";
+import { NoteScreen } from "@/day/NoteScreen";
 import { Palette } from "@/day/Palette";
 import { StatsScreen, WorkoutsScreen } from "@/day/Reviews";
+import { TodosScreen } from "@/day/Todos";
 import { useToday } from "@/day/lib/day";
 import { groupSummaries, quickGroup, scopeSnapshot, type GroupSummary } from "@/groups";
 import type { Transfer } from "@/ledger";
@@ -26,6 +31,7 @@ import { CrewError, CrewSkeleton, NoCrew } from "./CrewStates";
 import { OfflineBar } from "./OfflineBar";
 import { PullToRefresh } from "./PullToRefresh";
 import { TabBar } from "./TabBar";
+import { summonKeyboard } from "./summonKeyboard";
 import { go, useRoute } from "./useRoute";
 
 const Blackjack = lazy(() => import("@/screens/Blackjack").then(module => ({ default: module.Blackjack })));
@@ -35,13 +41,17 @@ const Rocket = lazy(() => import("@/screens/Rocket").then(module => ({ default: 
 const Trip = lazy(() => import("@/screens/Trip").then(module => ({ default: module.Trip })));
 const Wheel = lazy(() => import("@/screens/Wheel").then(module => ({ default: module.Wheel })));
 
+const ADD_ON: Partial<Record<Route["view"], AddKind>> = { todos: "todo", habits: "habit", notes: "note", plan: "event" };
+
+const addKindOf = (route: Route): AddKind | null => (route.tab === "day" ? (ADD_ON[route.view] ?? null) : null);
+
 type Overlay =
   | { kind: "expense"; expense: Expense | null; basketId: string | null }
   | { kind: "payment"; payment: Payment | null; basketId: string | null }
   | { kind: "basket"; basket: Basket | null }
   | { kind: "settle"; transfer: Transfer }
   | { kind: "pick-group" }
-  | { kind: "day-add"; type: AddKind }
+  | { kind: "day-add"; type: AddKind | null; date: string }
   | { kind: "palette" }
   | null;
 
@@ -96,9 +106,21 @@ export function Shell() {
     [crewReady, store.status, store.me, store.full, groups, toast],
   );
 
+  const writeNote = (day: string) => {
+    setOverlay(null);
+    summonKeyboard();
+    go(hrefOf({ tab: "day", view: "new-note", day: day === today ? null : day }));
+  };
+
+  const addToDay = (type: AddKind | null) => {
+    const day = route.tab === "day" && (route.view === "today" || route.view === "plan") ? date : today;
+    if (type === "note") writeNote(day);
+    else setOverlay({ kind: "day-add", type, date: day });
+  };
+
   const add = () => {
     if (route.tab === "crew") expenseFor(routeGroup);
-    else setOverlay({ kind: "day-add", type: route.tab === "day" ? addKindFor(route.view) : "todo" });
+    else addToDay(addKindOf(route));
   };
 
   const crewBadge = groups.reduce((sum, group) => sum + group.attention, 0);
@@ -119,7 +141,8 @@ export function Shell() {
   }, [store, journal]);
 
   const inGames = route.tab === "crew" && (route.view === "games" || route.view === "game");
-  const addLabel = route.tab === "crew" ? "Dodaj wydatek" : route.tab === "day" && route.view !== "today" ? ADD_LABEL[addKindFor(route.view)] : "Dodaj do dnia";
+  const addKind = addKindOf(route);
+  const addLabel = route.tab === "crew" ? "Dodaj wydatek" : addKind ? ADD_LABEL[addKind] : "Dodaj";
 
   return (
     <EditContext.Provider value={edit}>
@@ -136,7 +159,7 @@ export function Shell() {
             groups={groups}
             onPalette={() => setOverlay({ kind: "palette" })}
             onAdd={add}
-            onDayAdd={type => setOverlay({ kind: "day-add", type })}
+            onDayAdd={addToDay}
           />
         </main>
         {overlay?.kind === "expense" && (
@@ -158,7 +181,7 @@ export function Shell() {
         {overlay?.kind === "pick-group" && (
           <GroupPicker groups={groups} onClose={close} onPick={(group: GroupSummary) => setOverlay({ kind: "expense", expense: null, basketId: group.basketId })} />
         )}
-        {overlay?.kind === "day-add" && <AddSheet initial={overlay.type} date={date} today={today} onClose={close} />}
+        {overlay?.kind === "day-add" && <AddSheet kind={overlay.type} date={overlay.date} today={today} onNote={() => writeNote(overlay.date)} onClose={close} />}
         {overlay?.kind === "palette" && (
           <Palette
             onClose={close}
@@ -198,9 +221,13 @@ function Screen({
   onDayAdd: (type: AddKind) => void;
 }) {
   if (route.tab === "day") {
-    if (route.view === "todos") return <TodosScreen date={date} today={today} />;
-    if (route.view === "habits") return <HabitsScreen date={date} today={today} />;
-    return <DayScreen view={route.view} date={date} today={today} onDate={onDate} onPalette={onPalette} onAdd={onDayAdd} />;
+    if (route.view === "todos") return <TodosScreen today={today} onAdd={() => onDayAdd("todo")} />;
+    if (route.view === "habits") return <HabitsScreen today={today} onAdd={() => onDayAdd("habit")} />;
+    if (route.view === "notes") return <NotesScreen today={today} onAdd={() => onDayAdd("note")} />;
+    if (route.view === "note") return <NoteScreen key={route.note} id={route.note} day={today} />;
+    if (route.view === "new-note") return <NoteScreen key="new" id={null} day={route.day ?? today} />;
+    if (route.view === "plan") return <CalendarScreen date={date} today={today} onDate={onDate} />;
+    return <DayScreen date={date} today={today} onDate={onDate} onPalette={onPalette} onAdd={onDayAdd} />;
   }
   if (route.tab === "you") {
     if (route.view === "stats") return <StatsScreen today={today} />;

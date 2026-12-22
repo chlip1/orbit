@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/design/Icon";
 import { go } from "@/shell/useRoute";
-import { BackLink, Segment, SectionHead, Sheet } from "@/ui";
+import { BackLink, SectionHead, Sheet, useToast } from "@/ui";
 import { useJournal, type CalendarEvent, type EventInput, type EventPatch, type Repeat } from "./data";
+import { Choice } from "./Fields";
 import { eventsOn, layout, summarize } from "./features/calendar/eventOccurrences";
 import { eventsWord, tasksWord } from "./features/day/dayPlan";
 import { WEEKDAY_LETTERS, dayProgress } from "./features/habits/habitRhythm";
 import { addDays, addMonths, daysBetween, daysInMonth, isoDay, localTime, longDayLabel, minutesOf, monthLabel, shortLabel, timeOfMinutes, weekDays, weekStart, weekdayIndex } from "./lib/day";
+import { useUndo } from "./useUndo";
 
 export const START_HOUR = 6;
 export const END_HOUR = 23;
@@ -15,10 +17,10 @@ const SNAP = 15;
 export type EventDraft = { event?: CalendarEvent; date: string; time: string; occurrence?: string };
 
 const REPEATS: readonly (readonly [Repeat | "none", string])[] = [
-  ["none", "Raz"],
-  ["daily", "Dzień"],
-  ["weekly", "Tydzień"],
-  ["monthly", "Miesiąc"],
+  ["none", "Nie"],
+  ["daily", "Codziennie"],
+  ["weekly", "Co tydzień"],
+  ["monthly", "Co miesiąc"],
 ];
 
 const nowMinutes = () => minutesOf(localTime(new Date().toISOString()));
@@ -34,14 +36,18 @@ export function shortDuration(minutes: number): string {
   return minutes % 60 === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${minutes % 60}`;
 }
 
+export const defaultTime = (date: string, today: string) => (date === today ? timeOfMinutes(Math.min(23, Math.floor(nowMinutes() / 60) + 1) * 60) : "12:00");
+
 export function EventForm({
   draft,
+  onTouched,
   onDone,
   onCreate,
   onPatch,
   onRemove,
 }: {
   draft: EventDraft;
+  onTouched: () => void;
   onDone: () => void;
   onCreate: (input: EventInput) => void;
   onPatch: (id: string, changes: EventPatch) => void;
@@ -91,6 +97,7 @@ export function EventForm({
   return (
     <form
       className="stack"
+      onChange={onTouched}
       onSubmit={submit => {
         submit.preventDefault();
         save();
@@ -120,8 +127,14 @@ export function EventForm({
         </div>
       </div>
       <div className="field">
-        <span>Powtarzanie</span>
-        <Segment label="Powtarzanie" value={repeat} onChange={setRepeat} options={REPEATS} className="seg-small" />
+        <span>Powtarzaj</span>
+        <div className="choices" role="group" aria-label="Powtarzaj">
+          {REPEATS.map(([key, label]) => (
+            <Choice key={key} on={repeat === key} onClick={() => setRepeat(key)}>
+              {label}
+            </Choice>
+          ))}
+        </div>
       </div>
       {repeat === "weekly" && (
         <div className="field">
@@ -184,16 +197,28 @@ export function EventForm({
   );
 }
 
-export function EventSheet({ draft, onClose }: { draft: EventDraft; onClose: () => void }) {
+export function EventSheet({ draft, still, onClose }: { draft: EventDraft; still?: boolean; onClose: () => void }) {
   const { addEvent, patchEvent, removeEvent } = useJournal();
+  const toast = useToast();
+  const undoable = useUndo();
+  const [touched, setTouched] = useState(false);
   return (
-    <Sheet onClose={onClose} title={draft.event ? "Wydarzenie" : "Nowe wydarzenie"} closeLabel="Anuluj">
-      <EventForm draft={draft} onDone={onClose} onCreate={addEvent} onPatch={patchEvent} onRemove={removeEvent} />
+    <Sheet onClose={onClose} onDismiss={() => !touched && onClose()} still={still} title={draft.event ? "Wydarzenie" : "Nowe wydarzenie"} closeLabel="Anuluj">
+      <EventForm
+        draft={draft}
+        onTouched={() => setTouched(true)}
+        onDone={onClose}
+        onCreate={input => void addEvent(input).then(created => created && toast(`Dodane wydarzenie, ${shortLabel(created.date)} o ${created.time}`))}
+        onPatch={(id, changes) => {
+          patchEvent(id, changes);
+          if (changes.skip) undoable("Pominięte tylko tego dnia", () => patchEvent(id, { unskip: changes.skip }));
+        }}
+        onRemove={id => undoable("Wydarzenie usunięte", removeEvent(id))}
+      />
     </Sheet>
   );
 }
 
-/** Plan dnia na ekranie Dziś: wydarzenia po kolei, linia „teraz” między minionymi a następnymi. */
 function TimeGrid({
   dates,
   events,
@@ -329,7 +354,7 @@ export function CalendarScreen({ date, today, onDate }: { date: string; today: s
         <div>
           <section
             className="month-card"
-            aria-label={`${monthLabel(month)}; dotknij dnia, żeby zobaczyć jego tydzień`}
+            aria-label={`${monthLabel(month)}; dotknij dnia, żeby go otworzyć`}
             onTouchStart={event => (swipe.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY })}
             onTouchEnd={event => {
               const start = swipe.current;
@@ -356,7 +381,7 @@ export function CalendarScreen({ date, today, onDate }: { date: string; today: s
                     type="button"
                     className={`month-cell${outside ? " out" : ""}${day === today ? " today" : ""}${day === date ? " sel" : ""}${inWeek ? " wk" : ""}`}
                     aria-pressed={day === date}
-                    onClick={() => onDate(day)}
+                    onClick={() => (wide ? onDate(day) : open(day))}
                     aria-label={`${longDayLabel(day)}${day === today ? ", dziś" : ""}${stats.events.length ? `, ${eventsWord(stats.events.length)}` : ""}${stats.tasks.length ? `, ${tasksWord(stats.tasks.length)}` : ""}`}
                   >
                     <b className="num">{Number(day.slice(8, 10))}</b>

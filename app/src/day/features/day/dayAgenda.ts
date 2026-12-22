@@ -13,17 +13,11 @@ export interface TimedItem {
   moment: Moment;
 }
 
-export type UpNext = { kind: "event"; item: TimedItem; minutes: number } | { kind: "task"; todo: Todo };
-
 export interface DayAgenda {
   timed: TimedItem[];
   past: number;
-  nowAt: number;
   open: Todo[];
-  carried: number;
   done: Todo[];
-  upNext: UpNext | null;
-  empty: boolean;
 }
 
 export function dayAgenda(input: { events: CalendarEvent[]; todos: Todo[]; date: string; today: string; now: number }): DayAgenda {
@@ -45,23 +39,9 @@ export function dayAgenda(input: { events: CalendarEvent[]; todos: Todo[]; date:
     return { event, start, end, moment };
   });
   const past = timed.filter(item => item.moment === "past").length;
-  const firstAhead = timed.findIndex(item => item.start > now);
-  const nowAt = isToday ? (firstAhead < 0 ? timed.length : firstAhead) : -1;
   const open = plannedOn(todos, date, today);
-  const carried = open.filter(todo => todo.plannedFor && todo.plannedFor < date).length;
   const done = closedOn(todos, date).filter(todo => !open.some(item => item.id === todo.id));
-  const current = timed.find(item => item.moment === "now");
-  const coming = timed.find(item => item.moment === "next");
-  const upNext: UpNext | null = !isToday
-    ? null
-    : current
-      ? { kind: "event", item: current, minutes: current.end - now }
-      : coming
-        ? { kind: "event", item: coming, minutes: coming.start - now }
-        : open[0]
-          ? { kind: "task", todo: open[0] }
-          : null;
-  return { timed, past, nowAt, open, carried, done, upNext, empty: timed.length + open.length + done.length === 0 };
+  return { timed, past, open, done };
 }
 
 export interface HabitTile {

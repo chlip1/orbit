@@ -1,4 +1,5 @@
 import { addDays, isoDay } from "@/day/lib/day";
+import type { MockJournal } from "./journalMock";
 
 const day = (offset: number) => addDays(isoDay(), offset);
 const at = (offset: number, time: string) => `${day(offset)}T${time}:00.000Z`;
@@ -47,7 +48,7 @@ const workouts = TRAINING_OFFSETS.map((offset, index) => {
   };
 });
 
-export const fixtures = {
+export const fixtures: MockJournal = {
   features: ["workouts"],
   workouts,
   todos: [

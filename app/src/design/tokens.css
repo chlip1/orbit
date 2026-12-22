@@ -81,6 +81,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  --keyboard: 0px;
   --tabbar-h: 66px;
   --tabbar-gap: max(14px, var(--safe-bottom));
   --chrome-bottom: calc(var(--tabbar-h) + var(--tabbar-gap) + 24px);
